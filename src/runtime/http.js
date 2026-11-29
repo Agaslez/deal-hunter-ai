@@ -1,13 +1,5 @@
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 export const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
-async function digest(value){return new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));}
-export async function authorized(request,secret){
- if(typeof secret!=='string'||secret.length<32||secret.length>512)return false;
- const value=request.headers.get('authorization');
- if(!value?.startsWith('Bearer ')||value.length>519)return false;
- const [a,b]=await Promise.all([digest(value.slice(7)),digest(secret)]);
- let diff=0;for(let i=0;i<a.length;i++)diff|=a[i]^b[i];return diff===0;
-}
 async function readAlert(request){
   const length=request.headers.get('content-length');
   if(length!==null&&(!/^\d+$/.test(length)||Number(length)>65536))throw new RangeError('too large');
@@ -18,7 +10,15 @@ async function readAlert(request){
 export async function route(request,env){
  const {pathname,search}=new URL(request.url);
  if(pathname==='/health'&&request.method==='GET')return json({status:'ok',mode:'fixture',live:false});
- if(search||!await authorized(request,env.AGENT_TOKEN))return json({error:'unauthorized'},401);
+ const credential=request.headers.get('authorization');
+ if(search||!credential?.startsWith('Bearer ')||credential.length>519||typeof env.AGENT_TOKEN!=='string'||env.AGENT_TOKEN.length<12||env.AGENT_TOKEN.length>512)return json({error:'unauthorized'},401);
+ let agent;
+ try{
+  agent=env.DEAL_AGENT.getByName('owner');
+  const access=await agent.fetch(new Request('https://internal/internal/auth',{method:'POST',headers:{authorization:credential}}));
+  if(access.status===429)return new Response(JSON.stringify({error:'too_many_attempts'}),{status:429,headers:{...headers,'retry-after':'60'}});
+  if(access.status!==204)return json({error:'unauthorized'},401);
+ }catch{return json({error:'runtime_unavailable'},503);}
  const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST'};
  const method=routes[pathname];
  if(!Object.hasOwn(routes,pathname))return json({error:'not_found'},404);
@@ -28,5 +28,5 @@ export async function route(request,env){
    if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='text/plain')return json({error:'unsupported_media_type'},415);
    try{body=await readAlert(request);}catch{return json({error:'invalid_or_oversize_alert'},413);}
  }
- try{return await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal'+pathname,{method,...(body!==undefined?{body,headers:{'content-type':'text/plain'}}:{})}));}catch{return json({error:'runtime_unavailable'},503);}
+ try{return await agent.fetch(new Request('https://internal'+pathname,{method,...(body!==undefined?{body,headers:{'content-type':'text/plain'}}:{})}));}catch{return json({error:'runtime_unavailable'},503);}
 }

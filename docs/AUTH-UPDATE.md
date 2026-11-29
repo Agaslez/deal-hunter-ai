@@ -1,0 +1,5 @@
+# Owner login update
+
+The existing Worker secret AGENT_TOKEN now accepts >=12 characters. No new secret needed. Use a randomly generated unique password, not a human-chosen common phrase. A global single-owner SQLite auth gate allows 10 failed attempts in a fixed 60-second window, after which all bearer requests are denied until expiry. Requests without bearer credentials fail at the edge. This deliberately trades short owner lockout under attack for bounded guessing; not a complete abuse defense. The password is still a bearer credential held in volatile client memory. No persistent session or passkey implemented here. Browser and platform gates exercise synthetic 12-character credential only.
+
+No paid LLM API configured. ChatGPT subscription billing is separate from API billing; autonomous runtime uses deterministic code. Optional Cloudflare Workers AI free-tier evaluation must be explicitly bounded and must not enable paid services. Real marketplace feeds still require authorized sources.

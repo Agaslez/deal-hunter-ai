@@ -7,7 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const dir=await mkdtemp(join(tmpdir(),'deal-agent-workerd-'));
 const port=8792;
 const url='http://127.0.0.1:'+port;
-const token='synthetic-ci-only-token-not-a-real-secret-123456';
+const token='synthetic-12';
 let processHandle, exited;
 function start(){
   processHandle=spawn('npm',['exec','--yes','--package=wrangler@4.113.0','--','wrangler','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',dir,'--var','AGENT_TOKEN:'+token],{stdio:'inherit',detached:true,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
@@ -61,5 +61,7 @@ try{
   assert.equal((await request('/api/offers')).body.offers.length,2);
   assert.equal((await request('/api/disable',{method:'POST'})).body.status,'disabled');
   assert.equal((await request('/api/status')).body.enabled,false);
+  for(let i=0;i<10;i++)assert.equal((await fetch(url+'/api/status',{headers:{authorization:'Bearer wrong'}})).status,401);
+  assert.equal((await request('/api/status')).status,429);
   console.log('PLATFORM_SMOKE_PASS: real local workerd, auth, SQLite persistence across restart, alarm enable/disable and run controls. Synthetic listings only.');
 }finally{await stop();await rm(dir,{recursive:true,force:true});}

@@ -6,11 +6,14 @@ import {AlertInbox} from '../providers/alert-links.js';
 import {rankOffers} from '../core.js';
 import {AgentController} from './controller.js';
 import {receiveAlertEmail} from './email.js';
+import {AuthGate} from './auth.js';
 import {json,route} from './http.js';
 export class DealAgent extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
     this.storage=ctx.storage;
+    this.secret=env.AGENT_TOKEN;
+    this.auth=new AuthGate(durableObjectSqlPort(ctx.storage));
     this.store=new SQLiteObservationStore(durableObjectSqlPort(ctx.storage));
     this.inbox=new AlertInbox(durableObjectSqlPort(ctx.storage));
     this.controller=new AgentController({storage:ctx.storage,run:now=>ingest(fixtureProviders(now),{store:this.store,now,allowLive:false})});
@@ -18,6 +21,7 @@ export class DealAgent extends DurableObject {
   async alarm(){await this.controller.execute({scheduled:true});}
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(request.method==='POST'&&path==='/internal/auth')return new Response(null,{status:await this.auth.check(request.headers.get('authorization'),this.secret)});
     if(request.method==='GET'&&path==='/api/status')return json(await this.controller.status());
     if(request.method==='GET'&&path==='/api/offers'){
       const offers=Array.from(this.storage.sql.exec('SELECT payload FROM offer_observation ORDER BY rowid DESC LIMIT 100')).map(r=>JSON.parse(r.payload));

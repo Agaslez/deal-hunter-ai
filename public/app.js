@@ -13,6 +13,7 @@ async function api(path,method='GET',body){
  const session=epoch;const response=await fetch('/api/'+path,{method,headers:{authorization:'Bearer '+token,...(body!==undefined?{'content-type':'text/plain'}:{})},body,cache:'no-store',signal:AbortSignal.timeout(12000)});
  if(session!==epoch)throw Error('Sesja zakończona.');
  if(response.status===401){lock('Nieprawidłowy token lub zakończona sesja.');throw Error('Brak autoryzacji.');}
+ if(response.status===429){lock('Zbyt wiele prób. Spróbuj ponownie za minutę.');throw Error('Limit prób.');}
  if(!response.ok)throw Error('Błąd API: '+response.status);
  const data=await response.json();if(session!==epoch)throw Error('Sesja zakończona.');return data;
 }
@@ -27,7 +28,7 @@ async function refresh(){
  $('offers').replaceChildren();for(const o of offers.offers??[]){const row=element('article',undefined,'item');row.append(element('strong',String(o.title)),element('small','DEMO · wynik '+o.score+'/100 · koszt '+o.totalCHF+' CHF'));$('offers').append(row);}if(!$('offers').children.length)$('offers').append(element('p','Brak danych testowych.'));
 }
 async function action(fn){if(busy)return;busy=true;for(const el of document.querySelectorAll('button'))if(el.id!=='logout')el.disabled=true;const session=epoch;try{await fn();}catch(e){if(session===epoch)message(navigator.onLine?String(e.message):'Offline — połącz się z internetem.');}finally{busy=false;for(const el of document.querySelectorAll('button'))el.disabled=false;}}
-$('login-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{token=$('token').value;$('token').value='';await refresh();$('login').hidden=true;$('dashboard').hidden=false;message('Połączono. Tryb testowy / import.');});});
+$('login-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{token=$('token').value;$('token').value='';await api('status');await refresh();$('login').hidden=true;$('dashboard').hidden=false;message('Połączono. Tryb testowy / import.');});});
 $('logout').addEventListener('click',()=>lock());
 $('refresh').addEventListener('click',()=>action(async()=>{await refresh();message('Odświeżono.');}));
 $('scan').addEventListener('click',()=>action(async()=>{const r=await api('run','POST');await refresh();message('Skan testowy: '+r.status);}));

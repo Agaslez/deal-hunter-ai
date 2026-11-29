@@ -22,8 +22,37 @@ jobs:
       - run: npm run release:check
         env:
           WRANGLER_SEND_METRICS: 'false'
-  deploy:
+  platform:
     needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-package-lock
+      - run: node scripts/platform-smoke.mjs
+  browser:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.65.1 wrangler@4.113.0
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --config=playwright.config.mjs
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+  deploy:
+    needs: [gate, platform, browser]
     if: github.repository == 'Agaslez/deal-hunter-ai' && github.ref == 'refs/heads/release/gpt-staging'
     runs-on: ubuntu-latest
     timeout-minutes: 10

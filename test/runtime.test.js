@@ -19,8 +19,8 @@ test('failure and overlap are contained',async()=>{
  const c=new AgentController({storage,run});const first=c.execute();await new Promise(resolve=>setImmediate(resolve));assert.equal((await c.execute()).status,'busy');assert.equal((await c.disable()).status,'busy');finish();assert.equal((await first).status,'failed');assert.equal((await c.status()).lastStatus,'failed');
 });
 test('HTTP fails closed; only authenticated fixed routes can reach single agent',async()=>{
- const secret='x'.repeat(40);let calls=0;
- const env={AGENT_TOKEN:secret,DEAL_AGENT:{getByName(name){assert.equal(name,'owner');return {async fetch(req){calls++;assert.equal(new URL(req.url).hostname,'internal');assert.equal(req.headers.has('authorization'),false);return new Response('ok');}};}}};
+ const secret='synthetic-12';let calls=0;
+ const env={AGENT_TOKEN:secret,DEAL_AGENT:{getByName(name){assert.equal(name,'owner');return {async fetch(req){if(new URL(req.url).pathname==='/internal/auth'){return new Response(null,{status:req.headers.get('authorization')==='Bearer '+secret?204:401});}calls++;assert.equal(new URL(req.url).hostname,'internal');assert.equal(req.headers.has('authorization'),false);return new Response('ok');}};}}};
  const req=(path,method='GET',token)=>new Request('https://example.test'+path,{method,headers:token?{authorization:'Bearer '+token}:{}});
  assert.equal((await route(req('/health'),{})).status,200);
  assert.equal((await route(req('/api/status'),env)).status,401);

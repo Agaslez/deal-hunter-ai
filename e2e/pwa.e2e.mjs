@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-const token='synthetic-ci-only-token-not-a-real-secret-123456';
+const token='synthetic-12';
 const link='https://www.ricardo.ch/de/a/synthetic-1234567890/';
 test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',async({page,context,request})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -27,7 +27,7 @@ test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',a
   expect(await page.evaluate(()=>Object.keys(localStorage).length+Object.keys(sessionStorage).length)).toBe(0);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
-  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v1');return (await c.keys()).map(r=>new URL(r.url).pathname);});
+  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v2');return (await c.keys()).map(r=>new URL(r.url).pathname);});
   expect(cached.some(p=>p.startsWith('/api/'))).toBe(false);
   await page.getByRole('button',{name:'Wyloguj'}).click();
   await expect(page.getByRole('heading',{name:'Centrum okazji'})).toBeVisible();
