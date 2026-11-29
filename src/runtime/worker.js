@@ -28,7 +28,7 @@ export class DealAgent extends DurableObject {
     const path=new URL(request.url).pathname;
     if(path==='/api/guide'||path==='/internal/guide/context'){
       const profile=this.connector.get('guideProfile'),messages=this.connector.get('guideMessages',[]);
-      return path==='/api/guide'?json({profile,messages}):json({profile,pending:messages.find(m=>m.answer===null)??null});
+      return path==='/api/guide'?json({profile,messages}):json({profile,pending:messages.find(m=>m.answer===null)??null,history:messages.filter(m=>m.answer!==null).slice(-6)});
     }
     if(['/api/guide/profile','/api/guide/question','/internal/guide/answer'].includes(path)){
       try{
