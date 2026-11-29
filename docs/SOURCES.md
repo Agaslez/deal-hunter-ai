@@ -1,0 +1,9 @@
+# Provider access audit — 2026-11-29
+
+| Provider | Evidence | Status for standalone agent |
+|---|---|---|
+| Kleinanzeigen | [Terms](https://themen.kleinanzeigen.de/nutzungsbedingungen/) restrict automated collection without written permission; [saved search](https://hilfe.kleinanzeigen.de/hc/de/articles/17102975598492-Ich-m%C3%B6chte-automatisch-neue-Suchergebnisse-zu-meiner-Suche-erhalten-Wie-richte-ich-das-ein) supports notifications; [email notifications](https://hilfe.kleinanzeigen.de/hc/de/articles/17105076741788-Ich-m%C3%B6chte-die-E-Mail-Suchbenachrichtigung-abstellen-Wo-geht-das) documented | BLOCKED for direct scraping; verify approved feed or user-authorized alert ingestion. ChatGPT connector exists in chat, not assumed transferable. |
+| Ricardo | [Saved searches](https://help.ricardo.ch/hc/de/articles/115000389585-Wie-kann-ich-eine-Suche-speichern) checked daily, emailed; [terms](https://help.ricardo.ch/hc/en-ch/articles/4417210291858-Allgemeine-Gesch%C3%A4ftsbedingungen-AGB-g%C3%BCltig-ab-01-10-2026) prohibit automated bids; [seller feed/API](https://help.ricardo.ch/hc/de/articles/20263328525084-Wie-kann-ich-Angebote-mittels-Produkt-Feed-erstellen-und-verwalten) is not evidence of an open buyer search API | BLOCKED for live search pending approved source; saved alert is candidate, not real-time. |
+| Tutti, Anibis, Willhaben, eBay | Not audited in this phase | DISABLED |
+
+Cloudflare reference: [Agents scheduling](https://developers.cloudflare.com/agents/agent-class/schedule-tasks/), [existing project setup](https://developers.cloudflare.com/agents/getting-started/add-to-existing-project/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/). SDK supports persistent scheduled jobs; validate actual limits and configuration before deploy. No infrastructure has been provisioned. No live data has been collected.
