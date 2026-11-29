@@ -1,0 +1,97 @@
+{
+  "asOf": "2026-11-29T10:41:19Z",
+  "basisCommit": "a514e8ce2eae30a6c9d0d67724c2e61249dee576",
+  "items": [
+    {
+      "name": "Infrastruktura Cloudflare",
+      "percent": 100,
+      "note": "Wdrożenie potwierdzone"
+    },
+    {
+      "name": "GitHub i CI/CD",
+      "percent": 100,
+      "note": "Automatyczne bramki"
+    },
+    {
+      "name": "Logowanie właściciela",
+      "percent": 100,
+      "note": "Test właściciela na iPhone; sesja tymczasowa"
+    },
+    {
+      "name": "Audyt open source",
+      "percent": 100,
+      "note": "5 repozytoriów; adaptacja KleinFind MIT"
+    },
+    {
+      "name": "PWA — podstawowy interfejs",
+      "percent": 100,
+      "note": "WebKit / Chromium"
+    },
+    {
+      "name": "Trwała baza danych",
+      "percent": 100,
+      "note": "SQLite i test restartu"
+    },
+    {
+      "name": "Zlecenia zakupowe",
+      "percent": 100,
+      "note": "Zapis, odczyt, usuwanie"
+    },
+    {
+      "name": "Rozpoznawanie darmowych ofert",
+      "percent": 90,
+      "note": "Import ceny; brak pełnej walidacji live"
+    },
+    {
+      "name": "Analiza stanu technicznego",
+      "percent": 70,
+      "note": "Deklaracje sprzedawcy, nie pomiar sprawności"
+    },
+    {
+      "name": "Ranking opłacalności",
+      "percent": 65,
+      "note": "Silnik testowy; brak realnej wyceny"
+    },
+    {
+      "name": "Rzeczywiste źródła",
+      "percent": 25,
+      "note": "Konektor w ChatGPT; brak autonomicznego dostępu Workera"
+    },
+    {
+      "name": "Filtrowanie geograficzne",
+      "percent": 20,
+      "note": "Kryteria zapisane; filtr odległości live niegotowy"
+    },
+    {
+      "name": "Monitoring autonomiczny",
+      "percent": 10,
+      "note": "Harmonogram testowy; bez źródła live"
+    },
+    {
+      "name": "Web Push na iPhone",
+      "percent": 0,
+      "note": "Nie wdrożono"
+    },
+    {
+      "name": "Agent konwersacyjny",
+      "percent": 0,
+      "note": "Nie wdrożono"
+    },
+    {
+      "name": "Uczenie preferencji",
+      "percent": 0,
+      "note": "Nie wdrożono"
+    },
+    {
+      "name": "Odbiór na prawdziwych ofertach",
+      "percent": 0,
+      "note": "Nie zaliczono"
+    },
+    {
+      "name": "Gotowość produkcyjna",
+      "percent": 0,
+      "note": "Bramka końcowa — niezaliczona"
+    }
+  ],
+  "priority": "Autonomiczne, uprawnione źródło prawdziwych ofert; jakość i odległość; powiadomienia."
+}

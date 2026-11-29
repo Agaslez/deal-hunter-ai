@@ -132,6 +132,10 @@ jobs:
               const status=await health.json();
               assert.equal(status.status,'ok');
               assert.equal(status.live,false);
+              const progress=await fetch(base+'/progress/',{signal:AbortSignal.timeout(10000),redirect:'error'});
+              assert.equal(progress.status,200);assert.match(await progress.text(),/Postęp projektu/);
+              const progressReport=await fetch(base+'/progress/report.json',{signal:AbortSignal.timeout(10000),redirect:'error'});
+              assert.equal(progressReport.status,200);assert.equal((await progressReport.json()).items.length,18);
               const shell=await fetch(base+'/',{signal:AbortSignal.timeout(10000),redirect:'error'});
               assert.equal(shell.status,200);
               assert.match(await shell.text(),/DEAL HUNTER/);

@@ -34,6 +34,9 @@ async function ready(){
 }
 try{
   start();await ready();
+  const progress=await fetch(url+'/progress/');assert.equal(progress.status,200);assert.match(await progress.text(),/Postęp projektu/);
+  const report=await fetch(url+'/progress/report.json');assert.equal(report.status,200);assert.equal((await report.json()).items.length,18);
+  const progressManifest=await fetch(url+'/progress/manifest.webmanifest');assert.equal((await progressManifest.json()).start_url,'/progress/');
   const shell=await fetch(url+'/');assert.equal(shell.status,200);assert.match(await shell.text(),/DEAL HUNTER/);
   const manifest=await fetch(url+'/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
   for(const path of ['/app.js','/app.css','/sw.js','/icon.svg'])assert.equal((await fetch(url+path)).status,200);
