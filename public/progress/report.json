@@ -1,12 +1,11 @@
 {
   "schemaVersion": 2,
-  "asOf": "2026-11-29T12:32:17.985856+00:00",
-  "basisCommit": "8476986e702bb2a12f78b23b0ff1d4f5248e0f62",
+  "asOf": "2026-11-29T12:40:51.964086+00:00",
+  "basisCommit": "bfe6964ba53dfef0a008b05f59beac9ed01b353c",
   "stage": "Import rzeczywistych ofert potwierdzony; oczekiwanie na niezależny przebieg harmonogramu",
-  "priority": "Potwierdzić samodzielny przebieg z importem i doręczeniem oraz odbiór właściciela na iPhone.",
+  "priority": "Potwierdzić autonomiczny import i doręczenie. Zebrać dane porównawcze do oceny okazji.",
   "blockers": [
-    "Autonomiczny przebieg harmonogramu i powiadomienie nie mają jeszcze dowodu.",
-    "Odbiór nowej wersji na fizycznym iPhone pozostaje nieweryfikowany."
+    "Autonomiczny przebieg harmonogramu i powiadomienie nie mają jeszcze dowodu."
   ],
   "automation": {
     "status": "UNVERIFIED",
@@ -64,8 +63,8 @@
     {
       "id": "09",
       "name": "Rzeczywiste rekordy w PWA",
-      "status": "UNVERIFIED",
-      "note": "4 rzeczywiste rekordy w produkcyjnej bazie; testy WebKit i Chromium zaliczone na danych syntetycznych. Widok po logowaniu właściciela wymaga odbioru."
+      "status": "PASS",
+      "note": "Odbiór właściciela na fizycznym iPhone: otwarcie rzeczywistych ogłoszeń z PWA potwierdzone. Zakres nie obejmuje powiadomień ani jakości wyceny."
     },
     {
       "id": "10",
@@ -100,14 +99,14 @@
     {
       "id": "15",
       "name": "Odbiór właściciela na iPhone",
-      "status": "UNVERIFIED",
-      "note": "Poprzedni test logowania nie potwierdza obecnego przepływu."
+      "status": "PASS",
+      "note": "Odbiór właściciela na fizycznym iPhone: otwarcie rzeczywistych ogłoszeń z PWA potwierdzone. Zakres nie obejmuje powiadomień ani jakości wyceny."
     }
   ],
   "lastVerifiedCI": {
-    "runId": 46262244587,
-    "headSha": "8476986e702bb2a12f78b23b0ff1d4f5248e0f62",
-    "verifiedAt": "2026-11-29T12:32:17.985874+00:00",
+    "runId": 46263132431,
+    "headSha": "bfe6964ba53dfef0a008b05f59beac9ed01b353c",
+    "verifiedAt": "2026-11-29T12:40:51.964086+00:00",
     "jobs": [
       {
         "name": "gate",
