@@ -1,0 +1,7 @@
+# M2 storage foundation
+
+SQLite-backed observation state and transactional outbox. Both are updated atomically. A repeated observation creates no duplicate event; returning to a previous price creates a new revision. Delivery remains at-least-once and requires a downstream idempotency key (source, id, revision). No notification service is attached. Includes a Durable Object SQL port and Node 22 SQLite tests for reopening a database and rollback.
+
+Still required: Agents SDK runtime with pinned dependencies and lockfile, authorization, scheduler, quota guard, retention policy, Cloudflare-specific integration tests and deployment review. This change is not a deployed Cloudflare worker. See official docs: https://developers.cloudflare.com/agents/agent-class/ and https://developers.cloudflare.com/agents/agent-class/schedule-tasks/.
+
+Source audit addendum (2026-11-29): Ricardo documents a partner SearchService.SimpleSearch endpoint https://help.ricardo.ch/hc/fr/articles/115002971329-How-to-perform-a-simple-search and a partner credential/token flow https://help.ricardo.ch/hc/fr/articles/115002970729-How-to-start-quickly. The documents establish a search API, not current free onboarding or permission for our app. Confirm current availability, partner terms and credentials before implementing a live adapter. Kleinanzeigen explicitly restricts automated access/collection without written permission https://themen.kleinanzeigen.de/nutzungsbedingungen/. No direct scraping.
