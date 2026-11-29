@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {searchTask,SearchTaskStore} from '../src/providers/search-tasks.js';
+const sample={provider:'ricardo',term:'Smart TV',place:'Test town',maxPrice:0,radiusKm:50};
+test('search task keeps free price and does not claim filters applied',()=>{const t=searchTask(sample);assert.equal(t.url,'https://www.ricardo.ch/de/s/smart-tv/');assert.equal(t.maxPrice,0);assert.equal(t.filtersApplied,false);assert.equal(t.mode,'manual_navigation');assert.equal(searchTask({...sample,provider:'kleinanzeigen'}).url,'https://www.kleinanzeigen.de/s-smart-tv/k0');});
+test('invalid or hostile tasks rejected or safely normalized to fixed origin',()=>{assert.equal(searchTask({...sample,provider:'evil'}),null);assert.equal(searchTask({...sample,maxPrice:-1}),null);assert.equal(searchTask({...sample,radiusKm:0}),null);assert.equal(searchTask({...sample,term:'   '}),null);assert.equal(new URL(searchTask({...sample,term:'../../evil.example?x=1'}).url).hostname,'www.ricardo.ch');});
+test('durable task store deduplicates and deletes',()=>{const db=new DatabaseSync(':memory:');try{const port={exec(q,...p){const stmt=db.prepare(q);return /^SELECT/i.test(q)?stmt.all(...p):(stmt.run(...p),[]);},transaction(fn){db.exec('BEGIN');try{const v=fn();db.exec('COMMIT');return v;}catch(e){db.exec('ROLLBACK');throw e;}}};let s=new SearchTaskStore(port);const r=s.add(sample);assert.equal(r.status,'created');assert.equal(s.add(sample).status,'exists');s=new SearchTaskStore(port);assert.equal(s.list().length,1);assert.equal(s.remove(r.task.id),true);assert.equal(s.list().length,0);}finally{db.close();}});

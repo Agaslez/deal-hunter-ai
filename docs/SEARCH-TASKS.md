@@ -1,0 +1,3 @@
+# Owner search tasks
+
+Private saved criteria, up to 20, persisted in SQLite. The links open the actual portal's public search page on user interaction; no server-side scraping. Budget (CHF/EUR), place and radius are requirements only and are not applied to the portal URL. The user must apply filters on the marketplace itself. No autonomous monitoring, model API, or verified offer ranking is claimed. Link patterns verified from public search page examples: https://www.ricardo.ch/de/s/angebote/ and https://www.kleinanzeigen.de/s-suche/k0. Official saved-search notification guide: https://hilfe.kleinanzeigen.de/hc/de/articles/17102975598492. Automatic alert delivery remains a separate private configuration gate. Existing test scans remain fixtures only.

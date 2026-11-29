@@ -19,12 +19,12 @@ export async function route(request,env){
   if(access.status===429)return new Response(JSON.stringify({error:'too_many_attempts'}),{status:429,headers:{...headers,'retry-after':'60'}});
   if(access.status!==204)return json({error:'unauthorized'},401);
  }catch{return json({error:'runtime_unavailable'},503);}
- const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST'};
+ const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST','/api/search-tasks':'GET','/api/search-tasks/add':'POST','/api/search-tasks/remove':'POST'};
  const method=routes[pathname];
  if(!Object.hasOwn(routes,pathname))return json({error:'not_found'},404);
  if(request.method!==method)return json({error:'method_not_allowed'},405);
  let body;
- if(pathname==='/api/alerts/import'){
+ if(['/api/alerts/import','/api/search-tasks/add','/api/search-tasks/remove'].includes(pathname)){
    if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='text/plain')return json({error:'unsupported_media_type'},415);
    try{body=await readAlert(request);}catch{return json({error:'invalid_or_oversize_alert'},413);}
  }

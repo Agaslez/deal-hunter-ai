@@ -7,7 +7,7 @@ function listingURL(value,source){
  try{const u=new URL(value);const domain=source==='ricardo'?'ricardo.ch':source==='kleinanzeigen'?'kleinanzeigen.de':null;return domain&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname===domain||u.hostname==='www.'+domain)?u.href:null;}catch{return null;}
 }
 function lock(text='Wylogowano.'){
- epoch++;token='';enabled=false;candidates=[];$('token').value='';$('alert').value='';$('filter').value='';$('candidates').replaceChildren();$('offers').replaceChildren();$('count').textContent='0';for(const id of ['schedule','runs','last'])$(id).textContent='—';$('dashboard').hidden=true;$('login').hidden=false;message(text);
+ epoch++;token='';enabled=false;candidates=[];$('token').value='';$('alert').value='';$('filter').value='';$('candidates').replaceChildren();$('offers').replaceChildren();$('tasks').replaceChildren();$('task-form').reset();$('count').textContent='0';for(const id of ['schedule','runs','last'])$(id).textContent='—';$('dashboard').hidden=true;$('login').hidden=false;message(text);
 }
 async function api(path,method='GET',body){
  const session=epoch;const response=await fetch('/api/'+path,{method,headers:{authorization:'Bearer '+token,...(body!==undefined?{'content-type':'text/plain'}:{})},body,cache:'no-store',signal:AbortSignal.timeout(12000)});
@@ -22,9 +22,20 @@ function renderCandidates(){
  if(!filtered.length){$('candidates').append(element('p','Brak linków do wyświetlenia.'));return;}
  for(const c of filtered){const row=element('article',undefined,'item');row.append(element('strong',sourceName(c.source)+' · '+c.id),element('small','Cena i dostępność: niezweryfikowane'));const url=listingURL(c.url,c.source);if(url){const a=element('a','Otwórz ogłoszenie');a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(a);} $('candidates').append(row);}
 }
+function renderTasks(tasks){
+ $('tasks').replaceChildren();
+ if(!tasks.length)$('tasks').append(element('p','Nie masz zapisanych poszukiwań.'));
+ for(const t of tasks){
+  const row=element('article',undefined,'item');
+  row.append(element('strong',t.term+' · '+sourceName(t.provider)),element('small',[t.place,t.radiusKm===null?'':t.radiusKm+' km',t.maxPrice===null?'':t.maxPrice+' '+t.currency].filter(Boolean).join(' · ')||'Bez zapisanych ograniczeń'));
+  const href=listingURL(t.url,t.provider);
+  if(href){const link=element('a','Otwórz wyszukiwanie na portalu');link.href=href;link.target='_blank';link.rel='noopener noreferrer';row.append(link);}
+  const remove=element('button','Usuń poszukiwanie','plain danger');remove.addEventListener('click',()=>action(async()=>{await api('search-tasks/remove','POST',t.id);await refresh();message('Usunięto poszukiwanie.');}));row.append(remove);$('tasks').append(row);
+ }
+}
 async function refresh(){
- const session=epoch;const [status,alerts,offers]=await Promise.all([api('status'),api('alerts'),api('offers')]);if(session!==epoch)return;
- enabled=status.enabled===true;$('schedule').textContent=enabled?'Włączony':'Wyłączony';$('runs').textContent=String(status.runs??0)+' / 24';$('last').textContent=String(status.lastStatus??'—');$('toggle').textContent=enabled?'Wyłącz harmonogram':'Włącz harmonogram';candidates=Array.isArray(alerts.candidates)?alerts.candidates:[];renderCandidates();
+ const session=epoch;const [status,alerts,offers,tasks]=await Promise.all([api('status'),api('alerts'),api('offers'),api('search-tasks')]);if(session!==epoch)return;
+ renderTasks(tasks.tasks??[]);enabled=status.enabled===true;$('schedule').textContent=enabled?'Włączony':'Wyłączony';$('runs').textContent=String(status.runs??0)+' / 24';$('last').textContent=String(status.lastStatus??'—');$('toggle').textContent=enabled?'Wyłącz harmonogram':'Włącz harmonogram';candidates=Array.isArray(alerts.candidates)?alerts.candidates:[];renderCandidates();
  $('offers').replaceChildren();for(const o of offers.offers??[]){const row=element('article',undefined,'item');row.append(element('strong',String(o.title)),element('small','DEMO · wynik '+o.score+'/100 · koszt '+o.totalCHF+' CHF'));$('offers').append(row);}if(!$('offers').children.length)$('offers').append(element('p','Brak danych testowych.'));
 }
 async function action(fn){if(busy)return;busy=true;for(const el of document.querySelectorAll('button'))if(el.id!=='logout')el.disabled=true;const session=epoch;try{await fn();}catch(e){if(session===epoch)message(navigator.onLine?String(e.message):'Offline — połącz się z internetem.');}finally{busy=false;for(const el of document.querySelectorAll('button'))el.disabled=false;}}
@@ -34,6 +45,11 @@ $('refresh').addEventListener('click',()=>action(async()=>{await refresh();messa
 $('scan').addEventListener('click',()=>action(async()=>{const r=await api('run','POST');await refresh();message('Skan testowy: '+r.status);}));
 $('toggle').addEventListener('click',()=>action(async()=>{const r=await api(enabled?'disable':'enable','POST');await refresh();message('Harmonogram: '+r.status);}));
 $('import-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{const r=await api('alerts/import','POST',$('alert').value);$('alert').value='';await refresh();message('Linki: '+r.accepted+', nowych: '+r.added);});});
+$('task-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{
+ const optional=id=>$(id).value===''?null:Number($(id).value);
+ const task={term:$('task-term').value,provider:$('task-provider').value,place:$('task-place').value,radiusKm:optional('task-radius'),maxPrice:optional('task-budget')};
+ const result=await api('search-tasks/add','POST',JSON.stringify(task));$('task-form').reset();await refresh();message(result.status==='exists'?'Poszukiwanie już zapisane.':'Zapisano poszukiwanie.');
+});});
 $('filter').addEventListener('change',renderCandidates);
 $('clear').addEventListener('click',()=>{if(confirm('Usunąć wszystkie zaimportowane linki?'))action(async()=>{await api('alerts/clear','POST');await refresh();message('Skrzynka wyczyszczona.');});});
 window.addEventListener('offline',()=>{lock('Offline — dane prywatne zostały ukryte.');});

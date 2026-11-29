@@ -6,6 +6,7 @@ import {AlertInbox} from '../providers/alert-links.js';
 import {rankOffers} from '../core.js';
 import {AgentController} from './controller.js';
 import {receiveAlertEmail} from './email.js';
+import {SearchTaskStore} from '../providers/search-tasks.js';
 import {AuthGate} from './auth.js';
 import {json,route} from './http.js';
 export class DealAgent extends DurableObject {
@@ -15,6 +16,7 @@ export class DealAgent extends DurableObject {
     this.secret=env.AGENT_TOKEN;
     this.auth=new AuthGate(durableObjectSqlPort(ctx.storage));
     this.store=new SQLiteObservationStore(durableObjectSqlPort(ctx.storage));
+    this.tasks=new SearchTaskStore(durableObjectSqlPort(ctx.storage));
     this.inbox=new AlertInbox(durableObjectSqlPort(ctx.storage));
     this.controller=new AgentController({storage:ctx.storage,run:now=>ingest(fixtureProviders(now),{store:this.store,now,allowLive:false})});
   }
@@ -26,6 +28,14 @@ export class DealAgent extends DurableObject {
     if(request.method==='GET'&&path==='/api/offers'){
       const offers=Array.from(this.storage.sql.exec('SELECT payload FROM offer_observation ORDER BY rowid DESC LIMIT 100')).map(r=>JSON.parse(r.payload));
       return json({mode:'fixture',live:false,offers:rankOffers(offers)});
+    }
+    if(request.method==='GET'&&path==='/api/search-tasks')return json({tasks:this.tasks.list(),automatic:false});
+    if(request.method==='POST'&&path==='/api/search-tasks/add'){
+      let raw;try{raw=JSON.parse(await request.text());}catch{return json({error:'invalid_task'},400);}
+      const result=this.tasks.add(raw);return json(result,result.status==='invalid'?400:result.status==='limit'?409:200);
+    }
+    if(request.method==='POST'&&path==='/api/search-tasks/remove'){
+      return this.tasks.remove(await request.text())?json({status:'removed'}):json({error:'invalid_task'},400);
     }
     if(request.method==='GET'&&path==='/api/alerts')return json({mode:'owner_import',live:false,candidates:this.inbox.list()});
     if(request.method==='POST'&&path==='/api/alerts/import')return json({mode:'owner_import',live:false,...this.inbox.import(await request.text())});

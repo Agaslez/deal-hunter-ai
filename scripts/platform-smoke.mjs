@@ -39,6 +39,9 @@ try{
   for(const path of ['/app.js','/app.css','/sw.js','/icon.svg'])assert.equal((await fetch(url+path)).status,200);
   assert.equal((await fetch(url+'/api/status')).status,401);
   assert.equal((await request('/api/status',{auth:false})).status,401);
+  const taskResponse=await fetch(url+'/api/search-tasks/add',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:JSON.stringify({provider:'ricardo',term:'Synthetic TV',place:'Test town',radiusKm:50,maxPrice:0})});
+  assert.equal(taskResponse.status,200);const task=(await taskResponse.json()).task;
+  assert.equal(task.filtersApplied,false);assert.equal((await request('/api/search-tasks',{auth:false})).status,401);
   const fixtureLink='https://www.ricardo.ch/de/a/synthetic-1234567890/';
   const imported=await fetch(url+'/api/alerts/import',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:'fixture '+fixtureLink+'?tracking=private'});
   assert.equal(imported.status,200);assert.equal((await imported.json()).added,1);
@@ -54,6 +57,9 @@ try{
   assert.equal((await request('/api/enable',{method:'POST'})).body.status,'enabled');
   await stop();start();await ready();
   const status=(await request('/api/status')).body;
+  assert.equal((await request('/api/search-tasks')).body.tasks[0].id,task.id);
+  const removeTask=await fetch(url+'/api/search-tasks/remove',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:task.id});
+  assert.equal(removeTask.status,200);assert.equal((await request('/api/search-tasks')).body.tasks.length,0);
   assert.equal((await request('/api/alerts')).body.candidates.length,1);
   assert.equal((await request('/api/alerts/clear',{method:'POST'})).body.status,'cleared');
   assert.equal((await request('/api/alerts')).body.candidates.length,0);
