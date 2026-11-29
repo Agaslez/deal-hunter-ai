@@ -1,0 +1,16 @@
+name: Platform smoke
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  workerd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm exec --yes --package=wrangler@4.113.0 -- wrangler --version
+      - run: node scripts/platform-smoke.mjs

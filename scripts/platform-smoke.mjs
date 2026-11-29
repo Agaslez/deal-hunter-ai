@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+const dir=await mkdtemp(join(tmpdir(),'deal-agent-workerd-'));
+const port=8792;
+const url='http://127.0.0.1:'+port;
+const token='synthetic-ci-only-token-not-a-real-secret-123456';
+let processHandle, exited;
+function start(){
+  processHandle=spawn('npm',['exec','--yes','--package=wrangler@4.113.0','--','wrangler','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',dir,'--var','AGENT_TOKEN:'+token],{stdio:'inherit',detached:true,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
+  exited=new Promise(resolve=>{processHandle.once('exit',resolve);processHandle.once('error',resolve);});
+}
+async function stop(){
+  if(!processHandle)return;
+  try{process.kill(-processHandle.pid,'SIGTERM');}catch{}
+  await Promise.race([exited,delay(5000)]);
+  try{process.kill(-processHandle.pid,'SIGKILL');}catch{}
+  processHandle=null;
+}
+async function request(path,{method='GET',auth=true}={}){
+  const r=await fetch(url+path,{method,headers:auth?{authorization:'Bearer '+token}:{},signal:AbortSignal.timeout(5000)});
+  return {status:r.status,body:await r.json()};
+}
+async function ready(){
+  for(let n=0;n<120;n++){
+    try{const r=await request('/health',{auth:false});if(r.status===200&&r.body.mode==='fixture')return;}catch{}
+    if(processHandle.exitCode!==null)throw Error('Wrangler exited before ready');
+    await delay(500);
+  }
+  throw Error('local workerd did not become ready');
+}
+try{
+  start();await ready();
+  assert.equal((await request('/api/status',{auth:false})).status,401);
+  assert.equal((await request('/api/run')).status,405);
+  assert.equal((await request('/api/status')).body.enabled,false);
+  const run=await request('/api/run',{method:'POST'});
+  assert.equal(run.body.status,'ok');assert.equal(run.body.counts.offers,2);
+  assert.equal((await request('/api/offers')).body.offers.length,2);
+  assert.equal((await request('/api/run',{method:'POST'})).body.status,'cooldown');
+  assert.equal((await request('/api/enable',{method:'POST'})).body.status,'enabled');
+  await stop();start();await ready();
+  const status=(await request('/api/status')).body;
+  assert.equal(status.enabled,true);assert.equal(status.runs,1);
+  assert.equal((await request('/api/offers')).body.offers.length,2);
+  assert.equal((await request('/api/disable',{method:'POST'})).body.status,'disabled');
+  assert.equal((await request('/api/status')).body.enabled,false);
+  console.log('PLATFORM_SMOKE_PASS: real local workerd, auth, SQLite persistence across restart, alarm enable/disable and run controls. Synthetic listings only.');
+}finally{await stop();await rm(dir,{recursive:true,force:true});}
