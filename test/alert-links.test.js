@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {listingLink,extractAlertLinks,AlertInbox} from '../src/providers/alert-links.js';
+import {DatabaseSync} from 'node:sqlite';
+const k='https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567890-86-1234';
+const r='https://www.ricardo.ch/de/a/synthetic-1234567890/';
+test('accept direct links, strip trackers, dedup by source and listing id',()=>{const links=extractAlertLinks(k+'?tracking=private#x '+k+' '+r+'.');assert.equal(links.length,2);assert.equal(links[0].url,k);assert.equal(links[1].url,r);});
+test('reject redirects, host spoof, credential and nonlisting links',()=>{for(const url of ['https://www.ricardo.ch/','https://www.ricardo.ch.evil.test/de/a/x-123/','https://evil.test/?u='+r,'https://evil@www.ricardo.ch/de/a/x-123/','http://www.ricardo.ch/de/a/x-123/','https://www.ricardo.ch:444/de/a/x-123/'])assert.equal(listingLink(url),null);});
+test('bounded input and unknown fields',()=>{assert.throws(()=>extractAlertLinks('é'.repeat(33000)),RangeError);assert.equal(extractAlertLinks('FREE!!! no link').length,0);});
+test('inbox stores canonical links, not raw emails, and supports deduplication and deletion',()=>{const db=new DatabaseSync(':memory:');try{const port={exec(q,...p){const stmt=db.prepare(q);return /^SELECT/i.test(q)?stmt.all(...p):(stmt.run(...p),[]);},transaction(fn){db.exec('BEGIN');try{const out=fn();db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}}};const inbox=new AlertInbox(port);assert.deepEqual(inbox.import('private unrelated text '+k+' '+r,1000),{accepted:2,added:2});assert.deepEqual(inbox.import(k,2000),{accepted:1,added:0});const rows=inbox.list(2000);assert.equal(rows.length,2);assert.equal(rows[0].priceCHF,null);assert.equal(rows[0].active,null);assert.equal(JSON.stringify(rows).includes('private'),false);assert.equal(inbox.list(8*86400000).length,0);inbox.clear();assert.equal(inbox.list(2000).length,0);}finally{db.close();}});
