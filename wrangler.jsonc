@@ -1,7 +1,7 @@
 {
   "name": "deal-hunter-ai",
   "main": "src/runtime/worker.js",
-  "compatibility_date": "2026-11-29",
+  "compatibility_date": "2026-06-11",
   "durable_objects": {"bindings": [{"name":"DEAL_AGENT","class_name":"DealAgent"}]},
   "migrations": [{"tag":"v1","new_sqlite_classes":["DealAgent"]}],
   "workers_dev": true,
