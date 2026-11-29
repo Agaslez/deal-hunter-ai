@@ -1,6 +1,6 @@
 {
-  "asOf": "2026-11-29T10:41:19Z",
-  "basisCommit": "a514e8ce2eae30a6c9d0d67724c2e61249dee576",
+  "asOf": "2026-11-29T10:46:36Z",
+  "basisCommit": "6b2f54169712c20543978e1cc6fd39b32466f45c",
   "items": [
     {
       "name": "Infrastruktura Cloudflare",
@@ -93,5 +93,32 @@
       "note": "Bramka końcowa — niezaliczona"
     }
   ],
-  "priority": "Autonomiczne, uprawnione źródło prawdziwych ofert; jakość i odległość; powiadomienia."
+  "priority": "Uprawnione autonomiczne źródło rzeczywistych ofert: integracja, następnie filtr odległości i jakości oraz powiadomienia.",
+  "lastVerifiedCI": {
+    "runId": 46253824472,
+    "headSha": "6b2f54169712c20543978e1cc6fd39b32466f45c",
+    "verifiedAt": "2026-11-29T10:46:36Z",
+    "jobs": [
+      {
+        "name": "gate",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "platform",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "browser",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "deploy",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  }
 }

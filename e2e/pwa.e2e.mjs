@@ -56,7 +56,9 @@ test('public progress shortcut: clock, milestones, GitHub failure handling, no a
  await expect(page.getByRole('heading',{name:'Postęp projektu'})).toBeVisible();
  await expect(page.locator('#clock')).toHaveText(/\d{2}:\d{2}:\d{2}/);
  await expect(page.locator('.milestone')).toHaveCount(18);
- await expect(page.locator('#ci')).toContainText('Nie udało się');
+ await expect(page.locator('#ci')).toContainText('Ostatni potwierdzony przebieg: PASS');
+ await expect(page.locator('#checked')).toContainText('zapis historyczny');
+ await expect(page.locator('.ci-job')).toHaveCount(4);
  await expect(page.locator('#token')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
 });
