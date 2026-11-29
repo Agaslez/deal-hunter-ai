@@ -9,6 +9,7 @@ import {receiveAlertEmail} from './email.js';
 import {SearchTaskStore} from '../providers/search-tasks.js';
 import {AuthGate} from './auth.js';
 import {json,route} from './http.js';
+import {ConnectorStore} from '../storage/connector.js';
 export class DealAgent extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
@@ -18,13 +19,25 @@ export class DealAgent extends DurableObject {
     this.store=new SQLiteObservationStore(durableObjectSqlPort(ctx.storage));
     this.tasks=new SearchTaskStore(durableObjectSqlPort(ctx.storage));
     this.inbox=new AlertInbox(durableObjectSqlPort(ctx.storage));
+    this.connector=new ConnectorStore(durableObjectSqlPort(ctx.storage));
     this.controller=new AgentController({storage:ctx.storage,run:now=>ingest(fixtureProviders(now),{store:this.store,now,allowLive:false})});
   }
   async alarm(){await this.controller.execute({scheduled:true});}
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(request.method==='GET'&&path==='/internal/telemetry')return json(this.connector.metrics());
+    if(request.method==='POST'&&path==='/internal/connector/import'){
+      const {batch,hash}=await request.json();const result=this.connector.import(batch,hash);return json(result,result.httpStatus??200);
+    }
+    if(request.method==='GET'&&path==='/api/listings/saved')return json({saved:this.connector.saved()});
+    if(request.method==='GET'&&path==='/api/listings/history')return json({history:this.connector.history()});
+    if(request.method==='POST'&&path==='/api/listings/save'){try{return json(this.connector.save(await request.json()));}catch{return json({error:'invalid_preference'},400);}}
+    if(request.method==='GET'&&path==='/api/settings')return json({settings:this.connector.get('settings',{})});
+    if(request.method==='POST'&&path==='/api/settings/update'){
+      try{const raw=await request.json();const settings={};for(const key of ['centerLat','centerLon','radius','maxPrice']){const value=raw[key]??null;if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)))throw Error();settings[key]=value;}if(settings.centerLat!==null&&Math.abs(settings.centerLat)>90||settings.centerLon!==null&&Math.abs(settings.centerLon)>180||settings.radius!==null&&(settings.radius<1||settings.radius>500)||settings.maxPrice!==null&&(settings.maxPrice<0||settings.maxPrice>1000000))throw Error();settings.currency=['EUR','CHF','PLN'].includes(raw.currency)?raw.currency:'EUR';this.connector.put('settings',settings);return json({settings});}catch{return json({error:'invalid_settings'},400);}
+    }
     if(request.method==='POST'&&path==='/internal/auth')return new Response(null,{status:await this.auth.check(request.headers.get('authorization'),this.secret)});
-    if(request.method==='GET'&&path==='/api/status')return json(await this.controller.status());
+    if(request.method==='GET'&&path==='/api/status')return json({...await this.controller.status(),connector:this.connector.metrics(),automaticSource:false});
     if(request.method==='GET'&&path==='/api/offers'){
       const offers=Array.from(this.storage.sql.exec('SELECT payload FROM offer_observation ORDER BY rowid DESC LIMIT 100')).map(r=>JSON.parse(r.payload));
       return json({mode:'fixture',live:false,offers:rankOffers(offers)});
@@ -39,6 +52,7 @@ export class DealAgent extends DurableObject {
     }
     if(request.method==='GET'&&path==='/api/alerts')return json({mode:'owner_import',live:false,candidates:this.inbox.list()});
     if(request.method==='POST'&&path==='/api/alerts/import'){
+      if(request.headers.get('x-import-bridge')==='1'&&!this.connector.legacyPermit())return json({error:'rate_limited'},429);
       const text=await request.text();try{return json({mode:'owner_import',live:false,...(text.trimStart().startsWith('[')?this.inbox.importStructured(text):this.inbox.import(text))});}catch(error){if(error instanceof SyntaxError||error instanceof RangeError)return json({error:'invalid_import'},400);throw error;}
     }
     if(request.method==='POST'&&path==='/api/alerts/clear'){this.inbox.clear();return json({status:'cleared'});}

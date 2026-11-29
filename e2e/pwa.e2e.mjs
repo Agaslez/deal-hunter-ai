@@ -53,7 +53,7 @@ test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',a
   expect(await page.evaluate(()=>Object.keys(localStorage).length+Object.keys(sessionStorage).length)).toBe(0);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
-  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v6');return (await c.keys()).map(r=>new URL(r.url).pathname);});
+  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v7');return (await c.keys()).map(r=>new URL(r.url).pathname);});
   expect(cached.some(p=>p.startsWith('/api/'))).toBe(false);
   await page.getByRole('button',{name:'Wyloguj'}).click();
   await expect(page.getByRole('heading',{name:'Centrum okazji'})).toBeVisible();
@@ -71,7 +71,7 @@ test('public progress shortcut: clock, milestones, GitHub failure handling, no a
  await page.goto('/progress/');
  await expect(page.getByRole('heading',{name:'Postęp projektu'})).toBeVisible();
  await expect(page.locator('#clock')).toHaveText(/\d{2}:\d{2}:\d{2}/);
- await expect(page.locator('.milestone')).toHaveCount(18);
+ await expect(page.locator('.milestone')).toHaveCount(15);
  await expect(page.locator('#ci')).toContainText('Ostatni potwierdzony przebieg: PASS');
  await expect(page.locator('#checked')).toContainText('zapis historyczny');
  await expect(page.locator('.ci-job')).toHaveCount(4);

@@ -6,12 +6,16 @@
   "scripts": {
     "test": "node --test",
     "demo": "node src/demo.js",
-    "release:check": "npm test && npx --yes wrangler@4.113.0 deploy --dry-run --outdir .wrangler/release-check"
+    "release:check": "npm test && wrangler deploy --dry-run --outdir .wrangler/release-check"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "postal-mime": "4.2.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "wrangler": "4.169.1"
   }
 }

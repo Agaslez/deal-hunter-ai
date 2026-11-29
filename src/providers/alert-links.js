@@ -45,18 +45,18 @@ export class AlertInbox{
     return this.db.transaction(()=>{
       let added=0;
       // Remove old entries and cap the inbox; never retain raw input.
-      this.db.exec('DELETE FROM alert_candidate WHERE last_seen < ?',now-7*86400000);
+      this.db.exec("DELETE FROM alert_candidate WHERE last_seen < ? AND NOT EXISTS (SELECT 1 FROM alert_evidence e WHERE e.source=alert_candidate.source AND e.id=alert_candidate.id AND json_extract(e.payload,'$.origin')='kleinanzeigen_connector')",now-7*86400000);
       for(const link of links){
         const exists=Array.from(this.db.exec('SELECT id FROM alert_candidate WHERE source=? AND id=?',link.source,link.id)).length>0;
         this.db.exec('INSERT INTO alert_candidate(source,id,url,first_seen,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(source,id) DO UPDATE SET url=excluded.url,last_seen=excluded.last_seen',link.source,link.id,link.url,now,now);
         if(!exists)added++;
       }
-      this.db.exec('DELETE FROM alert_candidate WHERE rowid IN (SELECT rowid FROM alert_candidate ORDER BY last_seen DESC,rowid DESC LIMIT -1 OFFSET 1000)');
+      this.db.exec("DELETE FROM alert_candidate WHERE rowid IN (SELECT c.rowid FROM alert_candidate c LEFT JOIN alert_evidence e ON c.source=e.source AND c.id=e.id WHERE COALESCE(json_extract(e.payload,'$.origin'),'')!='kleinanzeigen_connector' ORDER BY c.last_seen DESC,c.rowid DESC LIMIT -1 OFFSET 1000)");
       this.pruneEvidence();return {accepted:links.length,added};
     });
   }
   list(now=Date.now()){
-    return Array.from(this.db.exec('SELECT c.source,c.id,c.url,c.first_seen,c.last_seen,e.payload FROM alert_candidate c LEFT JOIN alert_evidence e ON c.source=e.source AND c.id=e.id WHERE c.last_seen >= ? ORDER BY c.last_seen DESC,c.rowid DESC LIMIT 100',now-7*86400000)).map(({payload,...x})=>({...x,details:payload?JSON.parse(payload):null,verification:'unverified',priceCHF:null,active:null,publishedAt:null}));
+    return Array.from(this.db.exec("SELECT c.source,c.id,c.url,c.first_seen,c.last_seen,e.payload FROM alert_candidate c LEFT JOIN alert_evidence e ON c.source=e.source AND c.id=e.id WHERE c.last_seen >= ? OR json_extract(e.payload,'$.origin')='kleinanzeigen_connector' ORDER BY c.last_seen DESC,c.rowid DESC LIMIT 500",now-7*86400000)).map(({payload,...x})=>({...x,details:payload?JSON.parse(payload):null,firstSeenAt:new Date(x.first_seen).toISOString(),lastSeenAt:new Date(x.last_seen).toISOString(),verification:'unverified',priceCHF:null,active:null,publishedAt:null}));
   }
   clear(){this.db.transaction(()=>{this.db.exec('DELETE FROM alert_candidate');this.db.exec('DELETE FROM alert_evidence');});}
 }

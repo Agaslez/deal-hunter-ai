@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts --no-package-lock
+      - run: npm ci --ignore-scripts
       - run: npm run release:check
         env:
           WRANGLER_SEND_METRICS: 'false'
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts --no-package-lock
+      - run: npm ci --ignore-scripts
       - run: node scripts/platform-smoke.mjs
   browser:
     needs: gate
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --package-lock=false @playwright/test@1.65.1 wrangler@4.113.0
+      - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test --config=playwright.config.mjs
         env:
@@ -64,8 +64,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts --no-package-lock
-      - run: npm install --no-save --package-lock=false wrangler@4.113.0
+      - run: npm ci --ignore-scripts
+      - run: npm ci
       - name: Check owner secret binding without reading its value
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -102,7 +102,7 @@ jobs:
             echo "CLOUDFLARE_ACCOUNT_ID: configured"
           fi
           if [ "$missing" -ne 0 ]; then exit 1; fi
-          ./node_modules/.bin/wrangler deploy --name deal-hunter-ai-gpt --keep-vars
+          ./node_modules/.bin/wrangler deploy --name deal-hunter-ai-gpt --keep-vars --var BUILD_COMMIT:$GITHUB_SHA --var BUILD_WORKFLOW:$GITHUB_RUN_ID
       - name: Confirm owner secret remains configured after deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -120,6 +120,8 @@ jobs:
           } catch { console.error('SECRET_BINDING_CHECK_UNAVAILABLE');process.exit(1); }
           NODE
       - name: Verify public staging endpoint without credentials
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -135,7 +137,12 @@ jobs:
               const progress=await fetch(base+'/progress/',{signal:AbortSignal.timeout(10000),redirect:'error'});
               assert.equal(progress.status,200);assert.match(await progress.text(),/Postęp projektu/);
               const progressReport=await fetch(base+'/progress/report.json',{signal:AbortSignal.timeout(10000),redirect:'error'});
-              assert.equal(progressReport.status,200);assert.equal((await progressReport.json()).items.length,18);
+              assert.equal(progressReport.status,200);assert.equal((await progressReport.json()).items.length,15);
+              const telemetry=await fetch(base+'/api/progress',{signal:AbortSignal.timeout(10000),redirect:'error'});
+              assert.equal(telemetry.status,200);const state=await telemetry.json();
+              assert.equal(state.deployedCommit,process.env.EXPECTED_SHA);
+              const denied=await fetch(base+'/api/bridge/alerts',{method:'POST',headers:{'content-type':'application/json'},body:'[]'});
+              assert.equal(denied.status,401);
               const shell=await fetch(base+'/',{signal:AbortSignal.timeout(10000),redirect:'error'});
               assert.equal(shell.status,200);
               assert.match(await shell.text(),/DEAL HUNTER/);

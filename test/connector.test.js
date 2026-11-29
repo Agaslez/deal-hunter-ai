@@ -1,0 +1,65 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,sign} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {kleinanzeigenListing,connectorBatch} from '../src/providers/kleinanzeigen.js';
+import {AlertInbox} from '../src/providers/alert-links.js';
+import {ConnectorStore} from '../src/storage/connector.js';
+import {authorizeSignedBridge,ingestMessage} from '../src/runtime/alert-bridge.js';
+import {route} from '../src/runtime/http.js';
+const now=Date.now(),seen=new Date(now).toISOString(),url='https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567890';
+const raw={id:1234567890,title:'Synthetic Saeco Incanto',url:url+'?utm_source=x',price:'Zu verschenken',description:'Kaffee kommt aus einer Düse nur tröpfchenweise',lat:0,lon:0.2};
+const body=(records=[raw],batchId='synthetic-batch-0001',observedAt=seen)=>JSON.stringify({schemaVersion:1,batchId,observedAt,records});
+function port(db){return {exec(q,...p){const s=db.prepare(q);return /^(SELECT|WITH)/i.test(q)?s.all(...p):(s.run(...p),[]);},transaction(fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}};}
+function setup(db){const p=port(db);return {inbox:new AlertInbox(p),store:new ConnectorStore(p)};}
+test('connector shape preserves unknowns, seller symptoms, safe media, canonical short URL and explicit gift',()=>{
+ const r=kleinanzeigenListing(raw,seen,now);assert.equal(r.canonicalUrl,url);assert.equal(r.priceAmount,0);assert.equal(r.free,true);assert.equal(r.latitude,0);assert.equal(r.sourcePublishedAt,null);assert.equal(r.availabilityStatus,'unknown');assert.equal(r.verificationStatus,'source_observed');assert.match(r.defectDescription,/wypływ/);assert.equal(r.analysis.profit,null);assert.equal(r.analysis.costRange,null);
+ assert.equal(kleinanzeigenListing({...raw,image:'https://evil.test/a'},seen,now).imageUrl,null);
+ assert.equal(kleinanzeigenListing({...raw,id:3},seen,now),null);
+ assert.equal(kleinanzeigenListing({...raw,url:'https://kleinanzeigen.de.evil.test/s-anzeige/x/123'},seen,now),null);
+ assert.equal(kleinanzeigenListing({...raw,title:'De&#x27;Longhi Magnifica S'},seen,now).title,"De'Longhi Magnifica S");
+ assert.equal(kleinanzeigenListing({...raw,price:'Zu verschenken',priceEuros:10},seen,now).priceAmount,null);
+ assert.equal(kleinanzeigenListing({...raw,description:'Gegen kleine Spende'},seen,now).free,false);
+ assert.equal(kleinanzeigenListing({...raw,price:'1 €'},seen,now).priceKind,'symbolic_possible');
+ assert.equal(kleinanzeigenListing({...raw,publishedAt:'next week'},seen,now).sourcePublishedAt,null);
+});
+test('actual connector product types: reject capsule, moka and accessories; retain complete damaged device',()=>{
+ const titles=['Dolce Gusto Caffe Maschine','Philips Senseo HD7825 DEFEKT','Espressokocher Alu schwarz -im Tausch gegen Süßes','Milchaufschäumer zu verschenken','Ersatzteile Saeco Incanto','Nur Ersatzteile Jura','Krups Nespresso Kapselmaschine'];
+ for(const title of titles)assert.equal(connectorBatch(body([{...raw,title}]),now).rows.length,0,title);
+ const batch=connectorBatch(body([{...raw,title:'Nivona Café Romantica Kaffeevollautomat (defekt)',description:'Gerät für Bastler oder als Ersatzteilspender'},raw]),now);assert.equal(batch.rows.length,1);
+ assert.throws(()=>connectorBatch(body(Array(101).fill(raw)),now));assert.throws(()=>connectorBatch(body([raw],'short'),now));
+});
+test('SQLite atomic UPSERT, immutable firstSeen, history, stale observation, restart and replay conflict',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'deal-connector-'));let db;
+ try{
+  const file=join(dir,'data.sqlite');db=new DatabaseSync(file);let {store,inbox}=setup(db);
+  const b=connectorBatch(body(),now);assert.equal(store.import(b,'hash',now).added,1);assert.equal(store.import(b,'hash',now).replayed,true);assert.equal(store.import(b,'other',now).httpStatus,409);
+  const b2=connectorBatch(body([raw],'synthetic-batch-0002',new Date(now+1000).toISOString()),now+1000);assert.equal(store.import(b2,'h2',now+1000).unchanged,1);
+  const b3=connectorBatch(body([{...raw,price:'1 €'}],'synthetic-batch-0003',new Date(now+2000).toISOString()),now+2000);assert.equal(store.import(b3,'h3',now+2000).changed,1);assert.equal(store.history().length,2);
+  const old=connectorBatch(body([raw],'synthetic-batch-0004'),now+3000);store.import(old,'h4',now+3000);assert.equal(inbox.list(now+3000)[0].details.priceAmount,1);assert.equal(inbox.list(now+3000)[0].firstSeenAt,seen);
+  db.close();db=new DatabaseSync(file);({store,inbox}=setup(db));assert.equal(inbox.list(now+60*86400000).length,1);assert.equal(store.metrics().imported,1);assert.equal(store.history().length,2);
+  store.save({source:'kleinanzeigen',id:'1234567890',saved:true});assert.equal(store.saved().length,1);assert.equal(store.import(b,'hash',now).added,1);assert.equal(inbox.list(now).length,1);
+ }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('failed history write rolls back the complete batch, including receipt and metrics',()=>{
+ const db=new DatabaseSync(':memory:');try{const {store,inbox}=setup(db);db.exec("CREATE TRIGGER fail_history BEFORE INSERT ON listing_history BEGIN SELECT RAISE(ABORT,'test'); END");assert.throws(()=>store.import(connectorBatch(body(),now),'h',now));assert.equal(inbox.list(now).length,0);assert.equal(store.metrics().imported,0);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ingest_receipt').get().n,0);}finally{db.close();}
+});
+test('rate bound survives reopen and identical retries do not spend budget',()=>{
+ const db=new DatabaseSync(':memory:');try{let {store}=setup(db);for(let n=0;n<30;n++)store.import(connectorBatch(body([],`synthetic-batch-${String(n).padStart(4,'0')}`),now),'h',now);store=setup(db).store;assert.equal(store.import(connectorBatch(body([],'synthetic-batch-1000'),now),'h',now).httpStatus,429);assert.equal(store.import(connectorBatch(body([],'synthetic-batch-0000'),now),'h',now).replayed,true);}finally{db.close();}
+});
+test('Ed25519 authorization binds body, nonce, route and freshness; revoked verifier fails closed',async()=>{
+ const {publicKey,privateKey}=generateKeyPairSync('ed25519'),timestamp=String(now),nonce='synthetic-nonce-0001',text=body([raw],nonce),key=publicKey.export({format:'jwk'}).x;
+ const signature=sign(null,Buffer.from(ingestMessage(timestamp,nonce,text)),privateKey).toString('base64url');
+ const make=(change={})=>new Request('https://example.test/api/bridge/alerts',{method:'POST',headers:{'content-type':'application/json','x-ingest-timestamp':timestamp,'x-ingest-nonce':nonce,'x-ingest-signature':signature,...change},body:text});
+ assert.equal(await authorizeSignedBridge(make(),{INGEST_PUBLIC_KEY:key},text,now),true);assert.equal(await authorizeSignedBridge(make(),{INGEST_PUBLIC_KEY:''},text,now),false);assert.equal(await authorizeSignedBridge(make(),{INGEST_PUBLIC_KEY:key},text+' ',now),false);assert.equal(await authorizeSignedBridge(make(),{INGEST_PUBLIC_KEY:key},text,now+300001),false);assert.equal(await authorizeSignedBridge(make({'x-ingest-nonce':'synthetic-different-01'}),{INGEST_PUBLIC_KEY:key},text,now),false);
+ let calls=0;const env={INGEST_PUBLIC_KEY:key,AGENT_TOKEN:'synthetic-12',DEAL_AGENT:{getByName(){return {fetch:async r=>{calls++;assert.equal(new URL(r.url).pathname,'/internal/connector/import');return new Response('{}');}};}}};
+ assert.equal((await route(make(),env)).status,200);assert.equal(calls,1);assert.equal((await route(make({'x-ingest-signature':'x'.repeat(86)}),env)).status,401);
+ const oversized=new Request('https://example.test/api/bridge/alerts',{method:'POST',headers:{'content-type':'application/json','x-ingest-signature':signature},body:'x'.repeat(65537)});assert.equal((await route(oversized,env)).status,413);
+});
+test('public telemetry excludes records, location, settings and credentials',async()=>{
+ const env={BUILD_COMMIT:'synthetic',DEAL_AGENT:{getByName(){return {fetch:async()=>new Response(JSON.stringify({imported:1,rejected:1,sourceStatus:'PASS'}))};}}};
+ const result=await route(new Request('https://example.test/api/progress'),env);assert.equal(result.status,200);const text=await result.text();for(const term of ['location','records','privateKey','authorization'])assert.equal(text.includes(term),false);
+});

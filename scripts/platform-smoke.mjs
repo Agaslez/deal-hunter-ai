@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {generateKeyPairSync,sign} from 'node:crypto';
+import {ingestMessage} from '../src/runtime/alert-bridge.js';
 import {spawn} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -8,9 +10,11 @@ const dir=await mkdtemp(join(tmpdir(),'deal-agent-workerd-'));
 const port=8792;
 const url='http://127.0.0.1:'+port;
 const token='synthetic-12';
+const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+const publicVerifier=publicKey.export({format:'jwk'}).x;
 let processHandle, exited;
 function start(){
-  processHandle=spawn('npm',['exec','--yes','--package=wrangler@4.113.0','--','wrangler','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',dir,'--var','AGENT_TOKEN:'+token,'--var','ALERT_INGEST_TOKEN:'+'a'.repeat(64)],{stdio:'inherit',detached:true,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
+  processHandle=spawn('npm',['exec','--','wrangler','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',dir,'--var','AGENT_TOKEN:'+token,'--var','ALERT_INGEST_TOKEN:'+'a'.repeat(64),'--var','INGEST_PUBLIC_KEY:'+publicVerifier,'--var','ALLOW_INSECURE_LOCAL_TESTS:true'],{stdio:'inherit',detached:true,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
   exited=new Promise(resolve=>{processHandle.once('exit',resolve);processHandle.once('error',resolve);});
 }
 async function stop(){
@@ -35,7 +39,7 @@ async function ready(){
 try{
   start();await ready();
   const progress=await fetch(url+'/progress/');assert.equal(progress.status,200);assert.match(await progress.text(),/Postęp projektu/);
-  const report=await fetch(url+'/progress/report.json');assert.equal(report.status,200);assert.equal((await report.json()).items.length,18);
+  const report=await fetch(url+'/progress/report.json');assert.equal(report.status,200);assert.equal((await report.json()).items.length,15);
   const progressManifest=await fetch(url+'/progress/manifest.webmanifest');assert.equal((await progressManifest.json()).start_url,'/progress/');
   const shell=await fetch(url+'/');assert.equal(shell.status,200);assert.match(await shell.text(),/DEAL HUNTER/);
   const manifest=await fetch(url+'/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
@@ -61,12 +65,20 @@ try{
   assert.equal((await request('/api/offers')).body.offers.length,2);
   assert.equal((await request('/api/run',{method:'POST'})).body.status,'cooldown');
   assert.equal((await request('/api/enable',{method:'POST'})).body.status,'enabled');
+  const connectorRecord={schemaVersion:1,batchId:'synthetic-workerd-batch-01',observedAt:new Date().toISOString(),records:[{id:1234567891,url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567891',title:'Synthetic Saeco Incanto',price:'Zu verschenken'}]};
+  const signedBody=JSON.stringify(connectorRecord),timestamp=String(Date.now()),nonce=connectorRecord.batchId;
+  const signature=sign(null,Buffer.from(ingestMessage(timestamp,nonce,signedBody)),privateKey).toString('base64url');
+  const importConnector=()=>fetch(url+'/api/bridge/alerts',{method:'POST',headers:{'content-type':'application/json','x-ingest-timestamp':timestamp,'x-ingest-nonce':nonce,'x-ingest-signature':signature},body:signedBody});
+  const first=await importConnector();assert.equal(first.status,200);assert.equal((await first.json()).added,1);assert.equal((await (await importConnector()).json()).replayed,true);
   await stop();start();await ready();
+  assert.equal((await (await importConnector()).json()).replayed,true);
+  assert.equal((await (await fetch(url+'/api/progress')).json()).imported,1);
+  assert.equal((await request('/api/listings/history')).body.history.length,1);
   const status=(await request('/api/status')).body;
   assert.equal((await request('/api/search-tasks')).body.tasks[0].id,task.id);
   const removeTask=await fetch(url+'/api/search-tasks/remove',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:task.id});
   assert.equal(removeTask.status,200);assert.equal((await request('/api/search-tasks')).body.tasks.length,0);
-  assert.equal((await request('/api/alerts')).body.candidates.length,1);
+  assert.equal((await request('/api/alerts')).body.candidates.length,2);
   assert.equal((await request('/api/alerts/clear',{method:'POST'})).body.status,'cleared');
   assert.equal((await request('/api/alerts')).body.candidates.length,0);
   assert.equal(status.enabled,true);assert.equal(status.runs,1);

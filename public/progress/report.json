@@ -1,103 +1,113 @@
 {
-  "asOf": "2026-11-29T10:57:33Z",
-  "basisCommit": "188e9075d6304a4ae37e8d6ed590e3b8f7f48eeb",
+  "schemaVersion": 2,
+  "asOf": "2026-11-29T12:25:44.753811+00:00",
+  "basisCommit": "649123d8f4368b48a502f4e3b67f172979a24e4e",
+  "stage": "CI podpisanego importu, SQLite i PWA",
+  "priority": "Potwierdzić produkcyjny import, potem oddzielny przebieg harmonogramu.",
+  "blockers": [
+    "Autonomiczny przebieg harmonogramu i powiadomienie nie mają jeszcze dowodu.",
+    "Odbiór nowej wersji na fizycznym iPhone pozostaje nieweryfikowany."
+  ],
+  "automation": {
+    "status": "UNVERIFIED",
+    "note": "Harmonogram jest włączony. Dostępna historia nie potwierdziła niezależnego wykonania ani dostarczenia powiadomienia."
+  },
   "items": [
     {
-      "name": "Infrastruktura Cloudflare",
-      "percent": 100,
-      "note": "Wdrożenie potwierdzone"
+      "id": "01",
+      "name": "Repozytorium i infrastruktura",
+      "status": "PASS",
+      "note": "HEAD i poprzedni udany workflow odczytane przez GitHub; HTTPS odpowiada."
     },
     {
-      "name": "GitHub i CI/CD",
-      "percent": 100,
-      "note": "Automatyczne bramki"
+      "id": "02",
+      "name": "Rzeczywiste wyszukiwanie",
+      "status": "PASS",
+      "note": "Świeży odczyt przez konektor. Nie jest dowodem działania cyklicznego."
     },
     {
-      "name": "Logowanie właściciela",
-      "percent": 100,
-      "note": "Test właściciela na iPhone; sesja tymczasowa"
+      "id": "03",
+      "name": "Normalizacja danych",
+      "status": "IN PROGRESS",
+      "note": "Adapter rzeczywistego schematu; wymaga zakończonych testów."
     },
     {
-      "name": "Audyt open source",
-      "percent": 100,
-      "note": "5 repozytoriów; adaptacja KleinFind MIT"
+      "id": "04",
+      "name": "Odrzucanie importu bez autoryzacji",
+      "status": "PASS",
+      "note": "PASS w testach jednostkowych odmowy dostępu; produkcyjny smoke nowego wdrożenia oczekuje CI."
     },
     {
-      "name": "PWA — podstawowy interfejs",
-      "percent": 100,
-      "note": "WebKit / Chromium"
+      "id": "05",
+      "name": "Produkcyjny import rzeczywistych ofert",
+      "status": "UNVERIFIED",
+      "note": "Do sprawdzenia po deployment."
     },
     {
-      "name": "Trwała baza danych",
-      "percent": 100,
-      "note": "SQLite i test restartu"
+      "id": "06",
+      "name": "Deduplikacja",
+      "status": "PASS",
+      "note": "PASS w SQLite: jeden rekord na source + ID, ponowny batch zwraca ten sam receipt, konflikt 409."
     },
     {
-      "name": "Zlecenia zakupowe",
-      "percent": 100,
-      "note": "Zapis, odczyt, usuwanie"
+      "id": "07",
+      "name": "Trwałość SQLite po restarcie",
+      "status": "IN PROGRESS",
+      "note": "PASS ponownego otwarcia SQLite w Node; pełny restart workerd sprawdzi CI."
     },
     {
-      "name": "Rozpoznawanie darmowych ofert",
-      "percent": 90,
-      "note": "Import ceny; brak pełnej walidacji live"
+      "id": "08",
+      "name": "Filtrowanie produktów",
+      "status": "PASS",
+      "note": "PASS w testach: kapsułkowe, kawiarki i części odrzucone; pełne urządzenia dla majsterkowicza zachowane."
     },
     {
-      "name": "Analiza stanu technicznego",
-      "percent": 70,
-      "note": "Tryb sprawne / ekspresy do diagnostyki; CI PASS. Brak niezależnej diagnozy."
+      "id": "09",
+      "name": "Rzeczywiste rekordy w PWA",
+      "status": "UNVERIFIED",
+      "note": "Karty i test przeglądarki przygotowywane."
     },
     {
-      "name": "Ranking opłacalności",
-      "percent": 65,
-      "note": "Silnik testowy; brak realnej wyceny"
+      "id": "10",
+      "name": "Autonomiczny przebieg",
+      "status": "UNVERIFIED",
+      "note": "Brak dowodu niezależnego wykonania harmonogramu."
     },
     {
-      "name": "Rzeczywiste źródła",
-      "percent": 25,
-      "note": "Most alertów Gmail w testach; wymaga konfiguracji i zgody właściciela."
+      "id": "11",
+      "name": "Powiadomienia bez spamu",
+      "status": "UNVERIFIED",
+      "note": "Brak dowodu doręczenia."
     },
     {
-      "name": "Filtrowanie geograficzne",
-      "percent": 20,
-      "note": "Filtr współrzędnych i promienia przeszedł CI; bez danych live."
+      "id": "12",
+      "name": "Testy bezpieczeństwa",
+      "status": "PASS",
+      "note": "PASS: testy podpisu, integralności, wygaśnięcia, limitów, hostów i transakcji. Audyt npm: zero podatności."
     },
     {
-      "name": "Monitoring autonomiczny",
-      "percent": 10,
-      "note": "Harmonogram testowy; bez źródła live"
+      "id": "13",
+      "name": "GitHub Actions dla nowej wersji",
+      "status": "IN PROGRESS",
+      "note": "Zmiana przygotowana; wynik bieżącego workflow będzie widoczny w sekcji GitHub."
     },
     {
-      "name": "Web Push na iPhone",
-      "percent": 0,
-      "note": "Nie wdrożono"
+      "id": "14",
+      "name": "Cloudflare deployment i smoke",
+      "status": "IN PROGRESS",
+      "note": "Zmiana przygotowana; wynik bieżącego workflow będzie widoczny w sekcji GitHub."
     },
     {
-      "name": "Agent konwersacyjny",
-      "percent": 0,
-      "note": "Nie wdrożono"
-    },
-    {
-      "name": "Uczenie preferencji",
-      "percent": 0,
-      "note": "Nie wdrożono"
-    },
-    {
-      "name": "Odbiór na prawdziwych ofertach",
-      "percent": 0,
-      "note": "Nie zaliczono"
-    },
-    {
-      "name": "Gotowość produkcyjna",
-      "percent": 0,
-      "note": "Bramka końcowa — niezaliczona"
+      "id": "15",
+      "name": "Odbiór właściciela na iPhone",
+      "status": "UNVERIFIED",
+      "note": "Poprzedni test logowania nie potwierdza obecnego przepływu."
     }
   ],
-  "priority": "Uruchomić dopływ oficjalnych alertów Gmail i potwierdzić pierwsze rzeczywiste ogłoszenia.",
   "lastVerifiedCI": {
-    "runId": 46254712017,
-    "headSha": "188e9075d6304a4ae37e8d6ed590e3b8f7f48eeb",
-    "verifiedAt": "2026-11-29T10:57:33Z",
+    "runId": 46254998469,
+    "headSha": "649123d8f4368b48a502f4e3b67f172979a24e4e",
+    "verifiedAt": "2026-11-29T11:01:28Z",
     "jobs": [
       {
         "name": "gate",

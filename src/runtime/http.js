@@ -1,4 +1,5 @@
-import {authorizeBridge,canonicalBatch} from './alert-bridge.js';
+import {authorizeBridge,authorizeSignedBridge,canonicalBatch} from './alert-bridge.js';
+import {connectorBatch} from '../providers/kleinanzeigen.js';
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 export const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
 async function readAlert(request){
@@ -10,14 +11,27 @@ async function readAlert(request){
 }
 export async function route(request,env){
  const {pathname,search}=new URL(request.url);
- if(pathname==='/health'&&request.method==='GET')return json({status:'ok',mode:'fixture',live:false});
+ if(pathname==='/health'&&request.method==='GET')return json({status:'ok',mode:'fixture',live:false,commit:env.BUILD_COMMIT??null,workflow:env.BUILD_WORKFLOW??null});
+ if(pathname==='/api/progress'&&request.method==='GET'&&!search){
+  try{const r=await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/internal/telemetry'));const m=await r.json();return json({...m,serverTime:new Date().toISOString(),deployedCommit:env.BUILD_COMMIT??null,deployedWorkflow:env.BUILD_WORKFLOW??null});}catch{return json({error:'telemetry_unavailable'},503);}
+ }
  if(pathname==='/api/bridge/alerts'){
-   if(search||!await authorizeBridge(request,env))return json({error:'unauthorized'},401);
+   const u=new URL(request.url),localTest=env.ALLOW_INSECURE_LOCAL_TESTS==='true'&&['127.0.0.1','localhost'].includes(u.hostname);
+   if(search||(u.protocol!=='https:'&&!localTest))return json({error:'unauthorized'},401);
+   const signed=request.headers.has('x-ingest-signature');
+   if(!signed&&!await authorizeBridge(request,env))return json({error:'unauthorized'},401);
    if(request.method!=='POST')return json({error:'method_not_allowed'},405);
    if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({error:'unsupported_media_type'},415);
    let text;try{text=await readAlert(request);}catch{return json({error:'invalid_or_oversize_alert'},413);}
+   if(signed&&!await authorizeSignedBridge(request,env,text))return json({error:'unauthorized'},401);
+   if(text.trimStart().startsWith('{')){
+    let batch;try{batch=connectorBatch(text);if(signed&&request.headers.get('x-ingest-nonce')!==batch.batchId)throw RangeError('nonce mismatch');}catch{return json({error:'invalid_batch'},400);}
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,'0')).join('');
+    try{return await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/internal/connector/import',{method:'POST',body:JSON.stringify({batch,hash})}));}catch{return json({error:'runtime_unavailable'},503);}
+   }
+   if(signed)return json({error:'structured_batch_required'},400);
    let links;try{links=canonicalBatch(text);}catch{return json({error:'invalid_batch'},400);}
-   try{return await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/api/alerts/import',{method:'POST',body:links,headers:{'content-type':'text/plain'}}));}catch{return json({error:'runtime_unavailable'},503);}
+   try{return await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/api/alerts/import',{method:'POST',body:links,headers:{'content-type':'text/plain','x-import-bridge':'1'}}));}catch{return json({error:'runtime_unavailable'},503);}
  }
  const credential=request.headers.get('authorization');
  if(search||!credential?.startsWith('Bearer ')||credential.length>519||typeof env.AGENT_TOKEN!=='string'||env.AGENT_TOKEN.length<12||env.AGENT_TOKEN.length>512)return json({error:'unauthorized'},401);
@@ -28,12 +42,12 @@ export async function route(request,env){
   if(access.status===429)return new Response(JSON.stringify({error:'too_many_attempts'}),{status:429,headers:{...headers,'retry-after':'60'}});
   if(access.status!==204)return json({error:'unauthorized'},401);
  }catch{return json({error:'runtime_unavailable'},503);}
- const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST','/api/search-tasks':'GET','/api/search-tasks/add':'POST','/api/search-tasks/remove':'POST'};
+ const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST','/api/search-tasks':'GET','/api/search-tasks/add':'POST','/api/search-tasks/remove':'POST','/api/listings/saved':'GET','/api/listings/save':'POST','/api/listings/history':'GET','/api/settings':'GET','/api/settings/update':'POST'};
  const method=routes[pathname];
  if(!Object.hasOwn(routes,pathname))return json({error:'not_found'},404);
  if(request.method!==method)return json({error:'method_not_allowed'},405);
  let body;
- if(['/api/alerts/import','/api/search-tasks/add','/api/search-tasks/remove'].includes(pathname)){
+ if(['/api/alerts/import','/api/search-tasks/add','/api/search-tasks/remove','/api/listings/save','/api/settings/update'].includes(pathname)){
    if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='text/plain')return json({error:'unsupported_media_type'},415);
    try{body=await readAlert(request);}catch{return json({error:'invalid_or_oversize_alert'},413);}
  }
