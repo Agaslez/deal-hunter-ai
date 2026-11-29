@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "demo": "node src/demo.js"
+    "demo": "node src/demo.js",
+    "release:check": "npm test && npx --yes wrangler@4.113.0 deploy --dry-run --outdir .wrangler/release-check"
   },
   "engines": {
     "node": ">=22"

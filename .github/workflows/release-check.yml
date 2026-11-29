@@ -1,0 +1,23 @@
+name: GPT release preflight
+on:
+  pull_request:
+    branches: [feat/gpt-release-preflight]
+  push:
+    branches: [release/gpt-staging]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-package-lock
+      - run: npm run release:check
+        env:
+          WRANGLER_SEND_METRICS: 'false'
