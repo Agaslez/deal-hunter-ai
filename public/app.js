@@ -20,7 +20,10 @@ async function api(path,method='GET',body){
 function renderCandidates(){
  const filtered=candidates.filter(c=>!$('filter').value||c.source===$('filter').value);$('count').textContent=String(filtered.length);$('candidates').replaceChildren();
  if(!filtered.length){$('candidates').append(element('p','Brak linków do wyświetlenia.'));return;}
- for(const c of filtered){const row=element('article',undefined,'item');row.append(element('strong',sourceName(c.source)+' · '+c.id),element('small','Cena i dostępność: niezweryfikowane'));const url=listingURL(c.url,c.source);if(url){const a=element('a','Otwórz ogłoszenie');a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(a);} $('candidates').append(row);}
+ for(const c of filtered){const row=element('article',undefined,'item');const d=c.details;row.append(element('strong',d?.title??sourceName(c.source)+' · '+c.id));
+ if(d){const claims={damage_or_ambiguous:'Uszkodzenie lub niejednoznaczny opis — odrzuć lub sprawdź',seller_claim_working:'Sprzedawca deklaruje sprawność',seller_claim_good:'Sprzedawca deklaruje dobry stan',unknown:'Stan nieznany'};
+ row.append(element('small',(d.price===null?'Cena nieznana':d.free?'Za darmo (deklaracja)':d.price+' '+d.currency)+(d.location?' · '+d.location:'')),element('small',claims[d.claim]??'Stan nieznany'));
+ }row.append(element('small','Dostępność niezweryfikowana'));const url=listingURL(c.url,c.source);if(url){const a=element('a','Otwórz ogłoszenie');a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(a);} $('candidates').append(row);}
 }
 function renderTasks(tasks){
  $('tasks').replaceChildren();

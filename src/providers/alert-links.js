@@ -1,5 +1,6 @@
 // Extract only canonical direct listing links from owner-authorized plain text.
 // No redirects, remote fetch, full email retention, or inferred price/availability.
+import {evidence} from './deal-evidence.js';
 export const MAX_ALERT_BYTES=65536;
 export function listingLink(input){
   if(typeof input!=='string'||input.length>2048)return null;
@@ -8,7 +9,7 @@ export function listingLink(input){
   const path=u.pathname;
   let source,id;
   if(['www.kleinanzeigen.de','kleinanzeigen.de'].includes(u.hostname)){
-    const m=path.match(/^\/s-anzeige\/[^/]+\/(\d+)-\d+-\d+\/?$/);
+    const m=path.match(/^\/s-anzeige\/[^/]+\/(\d+)(?:-\d+-\d+)?\/?$/);
     if(!m)return null;source='kleinanzeigen';id=m[1];
   }else if(['www.ricardo.ch','ricardo.ch'].includes(u.hostname)){
     const m=path.match(/^\/(?:de|fr|it|en)\/a\/[^/]+-(\d+)\/?$/);
@@ -30,7 +31,15 @@ export class AlertInbox{
   constructor(port){
     this.db=port;
     port.exec('CREATE TABLE IF NOT EXISTS alert_candidate (source TEXT NOT NULL,id TEXT NOT NULL,url TEXT NOT NULL,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,PRIMARY KEY(source,id))');
+    port.exec('CREATE TABLE IF NOT EXISTS alert_evidence (source TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(source,id))');
   }
+  importStructured(text,now=Date.now()){
+    const rows=JSON.parse(text);if(!Array.isArray(rows)||rows.length<1||rows.length>100)throw RangeError('expected 1-100 listings');
+    const mapped=[];for(const row of rows){if(!row||typeof row!=='object')throw RangeError('invalid listing');const link=listingLink(row.url);const details=link&&evidence(row,link);if(!details)throw RangeError('invalid listing');mapped.push({link,details});}
+    const result=this.import(mapped.map(x=>x.link.url).join('\n'),now);
+    this.db.transaction(()=>{for(const {link,details} of mapped)this.db.exec('INSERT INTO alert_evidence(source,id,payload) VALUES(?,?,?) ON CONFLICT(source,id) DO UPDATE SET payload=excluded.payload',link.source,link.id,JSON.stringify(details));this.pruneEvidence();});return result;
+  }
+  pruneEvidence(){this.db.exec('DELETE FROM alert_evidence WHERE NOT EXISTS (SELECT 1 FROM alert_candidate c WHERE c.source=alert_evidence.source AND c.id=alert_evidence.id)');}
   import(text,now=Date.now()){
     const links=extractAlertLinks(text);
     return this.db.transaction(()=>{
@@ -43,11 +52,11 @@ export class AlertInbox{
         if(!exists)added++;
       }
       this.db.exec('DELETE FROM alert_candidate WHERE rowid IN (SELECT rowid FROM alert_candidate ORDER BY last_seen DESC,rowid DESC LIMIT -1 OFFSET 1000)');
-      return {accepted:links.length,added};
+      this.pruneEvidence();return {accepted:links.length,added};
     });
   }
   list(now=Date.now()){
-    return Array.from(this.db.exec('SELECT source,id,url,first_seen,last_seen FROM alert_candidate WHERE last_seen >= ? ORDER BY last_seen DESC,rowid DESC LIMIT 100',now-7*86400000)).map(x=>({...x,verification:'unverified',priceCHF:null,active:null,publishedAt:null}));
+    return Array.from(this.db.exec('SELECT c.source,c.id,c.url,c.first_seen,c.last_seen,e.payload FROM alert_candidate c LEFT JOIN alert_evidence e ON c.source=e.source AND c.id=e.id WHERE c.last_seen >= ? ORDER BY c.last_seen DESC,c.rowid DESC LIMIT 100',now-7*86400000)).map(({payload,...x})=>({...x,details:payload?JSON.parse(payload):null,verification:'unverified',priceCHF:null,active:null,publishedAt:null}));
   }
-  clear(){this.db.exec('DELETE FROM alert_candidate');}
+  clear(){this.db.transaction(()=>{this.db.exec('DELETE FROM alert_candidate');this.db.exec('DELETE FROM alert_evidence');});}
 }

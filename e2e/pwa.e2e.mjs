@@ -24,6 +24,10 @@ test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',a
   await page.getByRole('button',{name:'Importuj',exact:true}).click();
   await expect(page.locator('#message')).toContainText('Linki: 1, nowych: 1');
   await expect(page.getByRole('link',{name:'Otwórz ogłoszenie'})).toHaveAttribute('href',link);
+  await page.getByLabel('Wklej linki lub tekst alertu').fill(JSON.stringify([{url:link,title:'Synthetic TV',price:'Gratis',description:'Voll funktionsfähig'}]));
+  await page.getByRole('button',{name:'Importuj',exact:true}).click();
+  await expect(page.locator('#candidates')).toContainText('Za darmo (deklaracja)');
+  await expect(page.locator('#candidates')).toContainText('Sprzedawca deklaruje sprawność');
   await page.getByLabel('Portal',{exact:true}).selectOption('kleinanzeigen');
   await expect(page.locator('#count')).toHaveText('0');
   await page.getByLabel('Portal',{exact:true}).selectOption('ricardo');
@@ -33,7 +37,7 @@ test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',a
   expect(await page.evaluate(()=>Object.keys(localStorage).length+Object.keys(sessionStorage).length)).toBe(0);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
-  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v3');return (await c.keys()).map(r=>new URL(r.url).pathname);});
+  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v4');return (await c.keys()).map(r=>new URL(r.url).pathname);});
   expect(cached.some(p=>p.startsWith('/api/'))).toBe(false);
   await page.getByRole('button',{name:'Wyloguj'}).click();
   await expect(page.getByRole('heading',{name:'Centrum okazji'})).toBeVisible();

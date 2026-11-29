@@ -38,7 +38,9 @@ export class DealAgent extends DurableObject {
       return this.tasks.remove(await request.text())?json({status:'removed'}):json({error:'invalid_task'},400);
     }
     if(request.method==='GET'&&path==='/api/alerts')return json({mode:'owner_import',live:false,candidates:this.inbox.list()});
-    if(request.method==='POST'&&path==='/api/alerts/import')return json({mode:'owner_import',live:false,...this.inbox.import(await request.text())});
+    if(request.method==='POST'&&path==='/api/alerts/import'){
+      const text=await request.text();try{return json({mode:'owner_import',live:false,...(text.trimStart().startsWith('[')?this.inbox.importStructured(text):this.inbox.import(text))});}catch(error){if(error instanceof SyntaxError||error instanceof RangeError)return json({error:'invalid_import'},400);throw error;}
+    }
     if(request.method==='POST'&&path==='/api/alerts/clear'){this.inbox.clear();return json({status:'cleared'});}
     if(request.method==='POST'&&path==='/api/run')return json(await this.controller.execute());
     if(request.method==='POST'&&path==='/api/enable')return json(await this.controller.enable());
