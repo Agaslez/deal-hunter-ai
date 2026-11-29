@@ -58,3 +58,32 @@ jobs:
           fi
           if [ "$missing" -ne 0 ]; then exit 1; fi
           ./node_modules/.bin/wrangler deploy --name deal-hunter-ai-gpt
+      - name: Verify public staging endpoint without credentials
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base = 'https://deal-hunter-ai-gpt.stt-pitek.workers.dev';
+          let last;
+          for(let attempt=0;attempt<6;attempt++){
+            try{
+              const health=await fetch(base+'/health',{signal:AbortSignal.timeout(10000),redirect:'error'});
+              assert.equal(health.status,200);
+              const status=await health.json();
+              assert.equal(status.status,'ok');
+              assert.equal(status.live,false);
+              const shell=await fetch(base+'/',{signal:AbortSignal.timeout(10000),redirect:'error'});
+              assert.equal(shell.status,200);
+              assert.match(await shell.text(),/DEAL HUNTER/);
+              const manifest=await fetch(base+'/manifest.webmanifest',{signal:AbortSignal.timeout(10000),redirect:'error'});
+              assert.equal(manifest.status,200);
+              assert.equal((await manifest.json()).display,'standalone');
+              for(const path of ['/api/status','/api/alerts','/api/offers']){
+                const res=await fetch(base+path,{signal:AbortSignal.timeout(10000),redirect:'error'});
+                assert.equal(res.status,401);
+              }
+              console.log('PUBLIC_STAGING_SMOKE_PASS: shell, manifest, health and unauthenticated API protection. Live feeds and owner login not verified.');
+              process.exit(0);
+            }catch(error){last=error;await new Promise(r=>setTimeout(r,2000));}
+          }
+          throw last;
+          NODE
