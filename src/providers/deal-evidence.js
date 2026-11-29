@@ -1,6 +1,7 @@
 // Price cap strategy adapted from KleinFind (MIT), kleinfind/filter.py,
 // commit 778c299c570ec317df986e3efa167e68dccc960b.
 // See third_party/KleinFind-LICENSE.txt. Other rules are local adaptations.
+import {coordinates} from '../../public/match-candidate.js';
 export function isWithinPriceCap(price,maxPrice){
  if(maxPrice===null)return true;
  if(price===null)return false;
@@ -29,6 +30,7 @@ export function evidence(raw,link){
  const title=clean(raw.title,200);if(!title)return null;
  const price=parsePrice(raw.price),currency=link.source==='ricardo'?'CHF':'EUR';
  const claim=conditionClaim(title,clean(raw.description,4000));
- const free=price===0;
- return {title,price,currency,location:clean(raw.location,120),claim,free,withinFreeCap:isWithinPriceCap(price,0),origin:'owner_supplied',active:null};
+ const saleType=raw.saleType==='auction'?'auction':raw.saleType==='fixed'?'fixed':price===0&&typeof raw.price==='string'&&/^(zu verschenken|gratis|kostenlos|gratuit|free)$/i.test(raw.price.trim())?'gift':'unknown';
+ const free=price===0&&saleType!=='auction';
+ return {title,price,currency,location:clean(raw.location,120),claim,free,saleType,coordinates:coordinates(raw.lat,raw.lon),withinFreeCap:free&&isWithinPriceCap(price,0),origin:'owner_supplied',active:null};
 }

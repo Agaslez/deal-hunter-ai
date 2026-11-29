@@ -1,6 +1,6 @@
 {
-  "asOf": "2026-11-29T10:46:36Z",
-  "basisCommit": "6b2f54169712c20543978e1cc6fd39b32466f45c",
+  "asOf": "2026-11-29T10:51:44Z",
+  "basisCommit": "e73b29f769999a2f9d6451e7ea2ac33581bc9748",
   "items": [
     {
       "name": "Infrastruktura Cloudflare",
@@ -60,7 +60,7 @@
     {
       "name": "Filtrowanie geograficzne",
       "percent": 20,
-      "note": "Kryteria zapisane; filtr odległości live niegotowy"
+      "note": "Wcześniej zapis kryteriów; nowy filtr współrzędnych w testach. Brak źródła live."
     },
     {
       "name": "Monitoring autonomiczny",
@@ -93,11 +93,11 @@
       "note": "Bramka końcowa — niezaliczona"
     }
   ],
-  "priority": "Uprawnione autonomiczne źródło rzeczywistych ofert: integracja, następnie filtr odległości i jakości oraz powiadomienia.",
+  "priority": "Autoryzowane źródło ofert; testy filtra darmowe/sprawne/w promieniu; dowody przed odbiorem.",
   "lastVerifiedCI": {
-    "runId": 46253824472,
-    "headSha": "6b2f54169712c20543978e1cc6fd39b32466f45c",
-    "verifiedAt": "2026-11-29T10:46:36Z",
+    "runId": 46254220971,
+    "headSha": "e73b29f769999a2f9d6451e7ea2ac33581bc9748",
+    "verifiedAt": "2026-11-29T10:51:44Z",
     "jobs": [
       {
         "name": "gate",
