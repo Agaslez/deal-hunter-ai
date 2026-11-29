@@ -5,6 +5,7 @@ import {ingest} from '../providers/ingest.js';
 import {AlertInbox} from '../providers/alert-links.js';
 import {rankOffers} from '../core.js';
 import {AgentController} from './controller.js';
+import {receiveAlertEmail} from './email.js';
 import {json,route} from './http.js';
 export class DealAgent extends DurableObject {
   constructor(ctx,env){
@@ -31,4 +32,4 @@ export class DealAgent extends DurableObject {
     return json({error:'not_found'},404);
   }
 }
-export default {fetch:route};
+export default {fetch:route,email:receiveAlertEmail};
