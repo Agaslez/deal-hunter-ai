@@ -36,13 +36,16 @@ test('SQLite atomic UPSERT, immutable firstSeen, history, stale observation, res
  const dir=mkdtempSync(join(tmpdir(),'deal-connector-'));let db;
  try{
   const file=join(dir,'data.sqlite');db=new DatabaseSync(file);let {store,inbox}=setup(db);
-  const b=connectorBatch(body(),now);assert.equal(store.import(b,'hash',now).added,1);assert.equal(store.import(b,'hash',now).replayed,true);assert.equal(store.import(b,'other',now).httpStatus,409);
+  const b=connectorBatch(body(),now);assert.equal(store.import(b,'hash',now).notifyCount,1);assert.equal(store.import(b,'hash',now).replayed,true);assert.equal(store.import(b,'hash',now).notifyCount,0);assert.equal(store.import(b,'other',now).httpStatus,409);
   const b2=connectorBatch(body([raw],'synthetic-batch-0002',new Date(now+1000).toISOString()),now+1000);assert.equal(store.import(b2,'h2',now+1000).unchanged,1);
   const b3=connectorBatch(body([{...raw,price:'1 €'}],'synthetic-batch-0003',new Date(now+2000).toISOString()),now+2000);assert.equal(store.import(b3,'h3',now+2000).changed,1);assert.equal(store.history().length,2);
   const old=connectorBatch(body([raw],'synthetic-batch-0004'),now+3000);store.import(old,'h4',now+3000);assert.equal(inbox.list(now+3000)[0].details.priceAmount,1);assert.equal(inbox.list(now+3000)[0].firstSeenAt,seen);
   db.close();db=new DatabaseSync(file);({store,inbox}=setup(db));assert.equal(inbox.list(now+60*86400000).length,1);assert.equal(store.metrics().imported,1);assert.equal(store.history().length,2);
   store.save({source:'kleinanzeigen',id:'1234567890',saved:true});assert.equal(store.saved().length,1);assert.equal(store.import(b,'hash',now).added,1);assert.equal(inbox.list(now).length,1);
  }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('empty and failed searches preserve the time of last actual record import',()=>{
+ const db=new DatabaseSync(':memory:');try{const {store}=setup(db);store.import(connectorBatch(body(),now),'h',now);const previous=store.metrics();store.import(connectorBatch(body([],'synthetic-empty-batch'),now),'h2',now+1000);assert.equal(store.metrics().lastImportAt,previous.lastImportAt);const failed=connectorBatch(JSON.stringify({schemaVersion:1,batchId:'synthetic-failed-batch',observedAt:seen,sourceStatus:'failed',records:[]}),now);store.import(failed,'h3',now+2000);assert.equal(store.metrics().lastImportAt,previous.lastImportAt);assert.equal(store.metrics().lastSuccessfulFetchAt,previous.lastSuccessfulFetchAt);assert.equal(store.metrics().sourceStatus,'FAIL');}finally{db.close();}
 });
 test('failed history write rolls back the complete batch, including receipt and metrics',()=>{
  const db=new DatabaseSync(':memory:');try{const {store,inbox}=setup(db);db.exec("CREATE TRIGGER fail_history BEFORE INSERT ON listing_history BEGIN SELECT RAISE(ABORT,'test'); END");assert.throws(()=>store.import(connectorBatch(body(),now),'h',now));assert.equal(inbox.list(now).length,0);assert.equal(store.metrics().imported,0);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ingest_receipt').get().n,0);}finally{db.close();}

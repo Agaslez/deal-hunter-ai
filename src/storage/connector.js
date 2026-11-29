@@ -21,7 +21,7 @@ export class ConnectorStore {
  import(batch,hash,now=Date.now()){
   return this.db.transaction(()=>{
    const [prior]=Array.from(this.db.exec('SELECT hash,payload FROM ingest_receipt WHERE id=?',batch.batchId));
-   if(prior)return prior.hash===hash?{...JSON.parse(prior.payload),replayed:true}:{error:'batch_conflict',httpStatus:409};
+   if(prior)return prior.hash===hash?{...JSON.parse(prior.payload),replayed:true,notifyCount:0}:{error:'batch_conflict',httpStatus:409};
    if(!this.takeRate(now))return {error:'rate_limited',httpStatus:429};
    let added=0,changed=0,unchanged=0;
    for(const row of batch.rows){
@@ -37,12 +37,12 @@ export class ConnectorStore {
     this.db.exec('INSERT INTO alert_evidence(source,id,payload) VALUES(?,?,?) ON CONFLICT(source,id) DO UPDATE SET payload=excluded.payload',row.source,row.externalId,JSON.stringify(row));
     if(different){const [rev]=Array.from(this.db.exec('SELECT MAX(revision) AS revision FROM listing_history WHERE source=? AND id=?',row.source,row.externalId));this.db.exec('INSERT INTO listing_history(source,id,revision,payload,changed) VALUES(?,?,?,?,?)',row.source,row.externalId,(rev?.revision??0)+1,JSON.stringify(row),now);}
    }
-   const result={accepted:batch.rows.length,added,changed,unchanged,rejected:batch.rejected,batchId:batch.batchId,replayed:false};
+   const result={accepted:batch.rows.length,added,changed,unchanged,rejected:batch.rejected,batchId:batch.batchId,replayed:false,notifyCount:added};
    this.db.exec('INSERT INTO ingest_receipt(id,hash,payload,created) VALUES(?,?,?,?)',batch.batchId,hash,JSON.stringify(result),now);
    // Replay window is five minutes; receipts persist a month. Current listings are not deleted.
    this.db.exec('DELETE FROM ingest_receipt WHERE created < ?',now-30*86400000);
    const m=this.metrics();
-   this.put('metrics',{...m,lastSuccessfulFetchAt:batch.sourceStatus==='ok'?[m.lastSuccessfulFetchAt,batch.observedAt].filter(Boolean).sort().at(-1):m.lastSuccessfulFetchAt,lastImportAt:new Date(now).toISOString(),imported:m.imported+added,rejected:m.rejected+batch.rejected,sourceStatus:batch.sourceStatus==='ok'?'PASS':'FAIL'});
+   this.put('metrics',{...m,lastSuccessfulFetchAt:batch.sourceStatus==='ok'?[m.lastSuccessfulFetchAt,batch.observedAt].filter(Boolean).sort().at(-1):m.lastSuccessfulFetchAt,lastImportAt:batch.sourceStatus==='ok'&&batch.rows.length?new Date(now).toISOString():m.lastImportAt,lastAttemptAt:new Date(now).toISOString(),imported:m.imported+added,rejected:m.rejected+batch.rejected,sourceStatus:batch.sourceStatus==='ok'?'PASS':'FAIL'});
    return result;
   });
  }

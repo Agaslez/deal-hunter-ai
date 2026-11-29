@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test';
+import {createPrivateKey,sign,randomUUID} from 'node:crypto';
+import {ingestMessage} from '../src/runtime/alert-bridge.js';
 const token='synthetic-12';
 const link='https://www.ricardo.ch/de/a/synthetic-1234567890/';
 test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',async({page,context,request})=>{
@@ -77,4 +79,27 @@ test('public progress shortcut: clock, milestones, GitHub failure handling, no a
  await expect(page.locator('.ci-job')).toHaveCount(4);
  await expect(page.locator('#token')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
+});
+
+
+test('structured source cards, XSS safety, saved state, history and private filters',async({page,request})=>{
+ const reset=await request.post('/api/alerts/clear',{headers:{authorization:'Bearer '+token}});expect(reset.ok()).toBeTruthy();
+ await request.post('/api/settings/update',{headers:{authorization:'Bearer '+token,'content-type':'text/plain'},data:JSON.stringify({})});
+ const batchId=randomUUID(),timestamp=String(Date.now());
+ const batch={schemaVersion:1,batchId,observedAt:new Date().toISOString(),records:[{id:1234567888,title:'Synthetic Saeco Incanto <script>window.injected=true</script>',url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567888',price:'Zu verschenken',location:'Synthetic town',description:'Kaffee kommt aus einer Düse nur tröpfchenweise',image:'https://img.kleinanzeigen.de/api/v1/prod-ads/images/synthetic.jpg',lat:0,lon:0.2},{id:1234567889,title:'Synthetic Dolce Gusto Kapselmaschine',url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567889',price:'Zu verschenken'}]};
+ const text=JSON.stringify(batch),signature=sign(null,Buffer.from(ingestMessage(timestamp,batchId,text)),createPrivateKey(process.env.PLAYWRIGHT_INGEST_KEY)).toString('base64url');
+ const headers={'content-type':'application/json','x-ingest-timestamp':timestamp,'x-ingest-nonce':batchId,'x-ingest-signature':signature};
+ const result=await request.post('/api/bridge/alerts',{headers,data:text});expect(result.ok()).toBeTruthy();expect((await result.json()).accepted).toBe(1);
+ const replay=await request.post('/api/bridge/alerts',{headers,data:text});expect((await replay.json()).replayed).toBe(true);
+ await page.goto('/');await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();
+ await expect(page.locator('#candidates')).toContainText('Synthetic Saeco');await expect(page.locator('#candidates')).toContainText('Ograniczony wypływ kawy');await expect(page.locator('#candidates')).toContainText('Ostatnia obserwacja');
+ expect(await page.evaluate(()=>window.injected)).toBeUndefined();await expect(page.locator('#candidates img')).toHaveAttribute('loading','lazy');
+ await page.getByRole('button',{name:'Zapisz ofertę',exact:true}).click();await page.getByLabel('Widok ofert').selectOption('saved');await expect(page.locator('#count')).toHaveText('1');
+ await page.getByLabel('Widok ofert').selectOption('history');await expect(page.locator('#candidates')).toContainText('Zmiana nr');
+ await page.getByLabel('Widok ofert').selectOption('latest');await page.getByLabel('Maksymalna cena',{exact:true}).fill('0');await page.getByLabel('Waluta limitu (bez automatycznego przeliczenia)').selectOption('CHF');await expect(page.locator('#count')).toHaveText('0');
+ await page.getByLabel('Waluta limitu (bez automatycznego przeliczenia)').selectOption('EUR');await expect(page.locator('#count')).toHaveText('1');
+ await page.getByRole('button',{name:'Zapisz filtry prywatnie'}).click();await expect(page.locator('#message')).toContainText('Zapisano prywatne filtry');
+ await page.getByRole('button',{name:'Wyloguj'}).click();await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();await expect(page.getByLabel('Maksymalna cena',{exact:true})).toHaveValue('0');
+ await expect(page.getByRole('button',{name:'Usuń z zapisanych'})).toBeVisible();
+ const publicStatus=await request.get('/api/progress');expect(JSON.stringify(await publicStatus.json())).not.toContain('Synthetic town');
 });

@@ -29,3 +29,5 @@ A manual or inline ChatGPT automation execution does not establish unattended ex
 ## Rollback
 
 Revoke signed ingestion with `INGEST_PUBLIC_KEY=""` or remove its public verifier in a subsequent commit. The owner login token and Gmail credential are unaffected. Roll back the Worker deployment if needed; no existing table or user record is dropped by this migration. New tables can remain harmlessly present.
+
+Connector interpretation can broaden a query to unrelated household appliances or turn exclusions into literal keywords. A zero-result response is not proof that no matching items exist. The consumer independently rejects wrong product types; it never treats the source total as an imported count. A bounded retry after a source 429 succeeded during the production test. Published importer totals and replay receipts contain no listing data. New responses include notifyCount; replayed batches have notifyCount=0. An empty search or error event does not advance lastImportAt. Notification delivery is still unverified, and suppression on a replay favors avoiding duplicates over guaranteed delivery after an interrupted notification step.

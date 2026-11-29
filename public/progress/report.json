@@ -1,16 +1,16 @@
 {
   "schemaVersion": 2,
-  "asOf": "2026-11-29T12:25:44.753811+00:00",
-  "basisCommit": "649123d8f4368b48a502f4e3b67f172979a24e4e",
-  "stage": "CI podpisanego importu, SQLite i PWA",
-  "priority": "Potwierdzić produkcyjny import, potem oddzielny przebieg harmonogramu.",
+  "asOf": "2026-11-29T12:32:17.985856+00:00",
+  "basisCommit": "8476986e702bb2a12f78b23b0ff1d4f5248e0f62",
+  "stage": "Import rzeczywistych ofert potwierdzony; oczekiwanie na niezależny przebieg harmonogramu",
+  "priority": "Potwierdzić samodzielny przebieg z importem i doręczeniem oraz odbiór właściciela na iPhone.",
   "blockers": [
     "Autonomiczny przebieg harmonogramu i powiadomienie nie mają jeszcze dowodu.",
     "Odbiór nowej wersji na fizycznym iPhone pozostaje nieweryfikowany."
   ],
   "automation": {
     "status": "UNVERIFIED",
-    "note": "Harmonogram jest włączony. Dostępna historia nie potwierdziła niezależnego wykonania ani dostarczenia powiadomienia."
+    "note": "Zadanie włączone. Historia potwierdziła zakończone wyszukiwanie 29.11.2026 o 13:16 Europe/Zurich, bez importu. Nowa instrukcja obejmuje podpisany import. Doręczenie powiadomień: UNVERIFIED."
   },
   "items": [
     {
@@ -28,44 +28,44 @@
     {
       "id": "03",
       "name": "Normalizacja danych",
-      "status": "IN PROGRESS",
-      "note": "Adapter rzeczywistego schematu; wymaga zakończonych testów."
+      "status": "PASS",
+      "note": "PASS produkcyjny: świeża odpowiedź konektora znormalizowana; zapisano 4 oferty. Dane dostępności i wyceny pozostają nieznane."
     },
     {
       "id": "04",
       "name": "Odrzucanie importu bez autoryzacji",
       "status": "PASS",
-      "note": "PASS w testach jednostkowych odmowy dostępu; produkcyjny smoke nowego wdrożenia oczekuje CI."
+      "note": "PASS produkcyjny: import bez autoryzacji zwraca HTTP 401. Podpisana partia została przyjęta."
     },
     {
       "id": "05",
       "name": "Produkcyjny import rzeczywistych ofert",
-      "status": "UNVERIFIED",
-      "note": "Do sprawdzenia po deployment."
+      "status": "PASS",
+      "note": "PASS produkcyjny 29.11.2026 13:29 Europe/Zurich: świeża partia dała 4 przyjęte i 6 odrzuconych rekordów; HTTP 200."
     },
     {
       "id": "06",
       "name": "Deduplikacja",
       "status": "PASS",
-      "note": "PASS w SQLite: jeden rekord na source + ID, ponowny batch zwraca ten sam receipt, konflikt 409."
+      "note": "PASS produkcyjny: identyczna partia zwraca replayed=true, telemetria pozostaje na 4 unikalnych ofertach."
     },
     {
       "id": "07",
       "name": "Trwałość SQLite po restarcie",
-      "status": "IN PROGRESS",
-      "note": "PASS ponownego otwarcia SQLite w Node; pełny restart workerd sprawdzi CI."
+      "status": "PASS",
+      "note": "PASS: test workerd w GitHub Actions potwierdził zachowanie SQLite i receipt po restarcie. Nie jest to test awarii regionu Cloudflare."
     },
     {
       "id": "08",
       "name": "Filtrowanie produktów",
       "status": "PASS",
-      "note": "PASS w testach: kapsułkowe, kawiarki i części odrzucone; pełne urządzenia dla majsterkowicza zachowane."
+      "note": "PASS produkcyjny: 6 rekordów z partii kawowej i 10 niepasujących urządzeń z rozszerzonego wyniku odrzucono."
     },
     {
       "id": "09",
       "name": "Rzeczywiste rekordy w PWA",
       "status": "UNVERIFIED",
-      "note": "Karty i test przeglądarki przygotowywane."
+      "note": "4 rzeczywiste rekordy w produkcyjnej bazie; testy WebKit i Chromium zaliczone na danych syntetycznych. Widok po logowaniu właściciela wymaga odbioru."
     },
     {
       "id": "10",
@@ -83,19 +83,19 @@
       "id": "12",
       "name": "Testy bezpieczeństwa",
       "status": "PASS",
-      "note": "PASS: testy podpisu, integralności, wygaśnięcia, limitów, hostów i transakcji. Audyt npm: zero podatności."
+      "note": "PASS: 54 testy w pierwszym CI, dodatkowa regresja błędów źródła; podpisy, integralność, brak eskalacji uprawnień, limity. npm audit: zero podatności."
     },
     {
       "id": "13",
       "name": "GitHub Actions dla nowej wersji",
-      "status": "IN PROGRESS",
-      "note": "Zmiana przygotowana; wynik bieżącego workflow będzie widoczny w sekcji GitHub."
+      "status": "PASS",
+      "note": "PASS ostatniego zweryfikowanego workflow 46262244587 dla 8476986. Bieżący CI odczytywany osobno."
     },
     {
       "id": "14",
       "name": "Cloudflare deployment i smoke",
-      "status": "IN PROGRESS",
-      "note": "Zmiana przygotowana; wynik bieżącego workflow będzie widoczny w sekcji GitHub."
+      "status": "PASS",
+      "note": "PASS dla 8476986: wszystkie 4 joby, Cloudflare i smoke; telemetria potwierdza SHA wdrożenia."
     },
     {
       "id": "15",
@@ -105,9 +105,9 @@
     }
   ],
   "lastVerifiedCI": {
-    "runId": 46254998469,
-    "headSha": "649123d8f4368b48a502f4e3b67f172979a24e4e",
-    "verifiedAt": "2026-11-29T11:01:28Z",
+    "runId": 46262244587,
+    "headSha": "8476986e702bb2a12f78b23b0ff1d4f5248e0f62",
+    "verifiedAt": "2026-11-29T12:32:17.985874+00:00",
     "jobs": [
       {
         "name": "gate",

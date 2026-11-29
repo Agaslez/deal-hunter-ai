@@ -12,7 +12,7 @@ function renderReport(data){
  reportSnapshot=data;verifiedCI=data.lastVerifiedCI??null;
  const stale=Date.now()-Date.parse(data.asOf)>3600000;
  $('snapshot').textContent='Aktualizacja raportu: '+when(data.asOf)+(stale?' · NIEAKTUALNY (ponad godzinę)':'')+' · baza audytu '+String(data.basisCommit).slice(0,7);
- $('stage').textContent=data.stage;$('priority').textContent=data.priority;$('blockers').replaceChildren(...(data.blockers??[]).map(x=>e('p',x,'ci-warn')));
+ $('automation-info').textContent=data.automation?.note??'Autonomia: UNVERIFIED';$('stage').textContent=data.stage;$('priority').textContent=data.priority;$('blockers').replaceChildren(...(data.blockers??[]).map(x=>e('p',x,'ci-warn')));
  $('milestones').replaceChildren();
  for(const x of data.items){const row=e('div',undefined,'milestone'),line=e('div',undefined,'line');line.append(e('span','GATE '+x.id+' · '+x.name),e('strong',x.status,x.status==='PASS'?'ci-pass':x.status==='FAIL'?'ci-fail':'ci-warn'));row.append(line,e('small',x.note));$('milestones').append(row);}
 }
