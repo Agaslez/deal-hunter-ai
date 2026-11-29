@@ -1,0 +1,7 @@
+# M2 runtime candidate
+
+The native Cloudflare Durable Object is a runnable-target candidate: authenticated single-owner API, SQLite state, alarm scheduler, disabled-by-default fixture monitoring, 24 runs per UTC day, one-minute cooldown, explicit synthetic labels, sanitized failures and no external network calls. API token must be a randomly generated secret of at least 32 characters, set in Cloudflare secret storage only. No token in URL or public repo. GET /health exposes no private data. No live provider is enabled. Scheduled runs are hourly, not near-real-time.
+
+Decision: use native Durable Objects for this incremental PR because the execution environment cannot reach npm registry to resolve/pin the Agents SDK and Wrangler lockfile. Native runtime avoids an unverified dependency and uses the same SQLite/alarms substrate. This is a deliberate interim deviation from the SDK plan, not an SDK integration. See https://developers.cloudflare.com/durable-objects/api/alarms/ and https://developers.cloudflare.com/agents/agent-class/schedule-tasks/.
+
+Tests cover the control layer, auth, failure, concurrency, limits and recurrence. Node tests do not prove the actual Worker/DO platform integration. Before deploy: resolve pinned Wrangler and SDK dependency if adopted, run local workerd integration with alarms and persistence, add private dashboard and retention, validate billing limits and source permission. No deployment authorized or performed. Future live workloads must implement their own provider quotas; local run cap is not an account-level spending cap.
