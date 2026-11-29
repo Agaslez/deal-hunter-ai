@@ -1,3 +1,4 @@
+import {mountGuide} from './guide.js';
 import {coordinates,matchCandidate} from './match-candidate.js';
 const $=id=>document.getElementById(id);
 let token='',busy=false,epoch=0,enabled=false,candidates=[],saved=[],history=[];
@@ -8,7 +9,7 @@ function listingURL(value,source){
  try{const u=new URL(value);const domain=source==='ricardo'?'ricardo.ch':source==='kleinanzeigen'?'kleinanzeigen.de':null;return domain&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname===domain||u.hostname==='www.'+domain)?u.href:null;}catch{return null;}
 }
 function lock(text='Wylogowano.'){
- epoch++;token='';enabled=false;candidates=[];saved=[];history=[];$('listing-view').value='latest';$('price-max').value='';$('price-currency').value='EUR';$('source-status').textContent='';$('token').value='';$('alert').value='';$('filter').value='';$('free-only').checked=false;$('working-only').checked=false;$('repair-only').checked=false;for(const id of ['center-lat','center-lon','center-radius','geo-note']){if(id==='geo-note')$(id).textContent='';else $(id).value='';}$('candidates').replaceChildren();$('offers').replaceChildren();$('tasks').replaceChildren();$('task-form').reset();$('count').textContent='0';for(const id of ['schedule','runs','last'])$(id).textContent='—';$('dashboard').hidden=true;$('login').hidden=false;message(text);
+ guide.reset();epoch++;token='';enabled=false;candidates=[];saved=[];history=[];$('listing-view').value='latest';$('price-max').value='';$('price-currency').value='EUR';$('source-status').textContent='';$('token').value='';$('alert').value='';$('filter').value='';$('free-only').checked=false;$('working-only').checked=false;$('repair-only').checked=false;for(const id of ['center-lat','center-lon','center-radius','geo-note']){if(id==='geo-note')$(id).textContent='';else $(id).value='';}$('candidates').replaceChildren();$('offers').replaceChildren();$('tasks').replaceChildren();$('task-form').reset();$('count').textContent='0';for(const id of ['schedule','runs','last'])$(id).textContent='—';$('dashboard').hidden=true;$('login').hidden=false;message(text);
 }
 async function api(path,method='GET',body){
  const session=epoch;const response=await fetch('/api/'+path,{method,headers:{authorization:'Bearer '+token,...(body!==undefined?{'content-type':'text/plain'}:{})},body,cache:'no-store',signal:AbortSignal.timeout(12000)});
@@ -53,7 +54,7 @@ async function refresh(){
  $('offers').replaceChildren();for(const o of offers.offers??[]){const row=element('article',undefined,'item');row.append(element('strong',String(o.title)),element('small','DEMO · wynik '+o.score+'/100 · koszt '+o.totalCHF+' CHF'));$('offers').append(row);}if(!$('offers').children.length)$('offers').append(element('p','Brak danych testowych.'));
 }
 async function action(fn){if(busy)return;busy=true;for(const el of document.querySelectorAll('button'))if(el.id!=='logout')el.disabled=true;const session=epoch;try{await fn();}catch(e){if(session===epoch)message(navigator.onLine?String(e.message):'Offline — połącz się z internetem.');}finally{busy=false;for(const el of document.querySelectorAll('button'))el.disabled=false;}}
-$('login-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{token=$('token').value;$('token').value='';await api('status');const {settings}=await api('settings');for(const [field,key] of [['center-lat','centerLat'],['center-lon','centerLon'],['center-radius','radius'],['price-max','maxPrice']])$(field).value=settings[key]??'';$('price-currency').value=settings.currency??'EUR';await refresh();$('login').hidden=true;$('dashboard').hidden=false;message('Połączono z prywatną skrzynką ofert.');});});
+$('login-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>{token=$('token').value;$('token').value='';await api('status');const {settings}=await api('settings');for(const [field,key] of [['center-lat','centerLat'],['center-lon','centerLon'],['center-radius','radius'],['price-max','maxPrice']])$(field).value=settings[key]??'';$('price-currency').value=settings.currency??'EUR';await refresh();await guide.refresh();$('login').hidden=true;$('dashboard').hidden=false;message('Połączono z prywatną skrzynką ofert.');});});
 $('logout').addEventListener('click',()=>lock());
 $('refresh').addEventListener('click',()=>action(async()=>{await refresh();message('Odświeżono.');}));
 $('scan').addEventListener('click',()=>action(async()=>{const r=await api('run','POST');await refresh();message('Skan testowy: '+r.status);}));
@@ -72,3 +73,5 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(
 
 for(const id of ['listing-view','price-max','price-currency'])$(id).addEventListener('input',renderCandidates);
 $('save-settings').addEventListener('click',()=>action(async()=>{const num=id=>$(id).value===''?null:Number($(id).value);await api('settings/update','POST',JSON.stringify({centerLat:num('center-lat'),centerLon:num('center-lon'),radius:num('center-radius'),maxPrice:num('price-max'),currency:$('price-currency').value}));message('Zapisano prywatne filtry.');}));
+
+const guide=mountGuide(api,action);

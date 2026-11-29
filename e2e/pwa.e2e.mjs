@@ -60,7 +60,7 @@ test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',a
   expect(await page.evaluate(()=>Object.keys(localStorage).length+Object.keys(sessionStorage).length)).toBe(0);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
-  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v7');return (await c.keys()).map(r=>new URL(r.url).pathname);});
+  const cached=await page.evaluate(async()=>{const c=await caches.open('deal-hunter-shell-v8');return (await c.keys()).map(r=>new URL(r.url).pathname);});
   expect(cached.some(p=>p.startsWith('/api/'))).toBe(false);
   await page.getByRole('button',{name:'Wyloguj'}).click();
   await expect(page.getByRole('heading',{name:'Centrum okazji'})).toBeVisible();
@@ -107,4 +107,18 @@ test('structured source cards, XSS safety, saved state, history and private filt
  await page.getByRole('button',{name:'Wyloguj'}).click();await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();await expect(page.getByLabel('Maksymalna cena',{exact:true})).toHaveValue('0');
  await expect(page.getByRole('button',{name:'Usuń z zapisanych'})).toBeVisible();
  const publicStatus=await request.get('/api/progress');expect(JSON.stringify(await publicStatus.json())).not.toContain('Synthetic town');
+});
+
+test('guide saves reviewed preferences and reopens a queued question',async({page})=>{
+ await page.goto('/');await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();
+ await page.getByRole('button',{name:'Ustaw poszukiwanie krok po kroku'}).click();
+ await page.getByRole('button',{name:'Na odsprzedaż',exact:true}).click();
+ for(const value of ['1','Test town','30']){await page.locator('#guide-input').fill(value);await page.locator('#guide-send').click();}
+ await expect(page.locator('#guide-prompt')).toContainText('Test town, 30 km');
+ await page.locator('#guide-choices button').click();await expect(page.locator('#guide-state')).toContainText('Test town, 30 km');
+ if(!(await page.locator('#guide-log').textContent()).includes('Pytanie testowe')){
+   await page.locator('#guide-input').fill('Pytanie testowe');await page.locator('#guide-send').click();
+ }
+ await expect(page.locator('#guide-log')).toContainText('Oczekuje');
+ await page.getByRole('button',{name:'Wyloguj'}).click();await expect(page.locator('#guide-log')).toBeEmpty();
 });

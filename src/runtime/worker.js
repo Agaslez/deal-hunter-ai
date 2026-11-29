@@ -1,3 +1,4 @@
+import {validateProfile,queueQuestion,answerQuestion} from './guide.js';
 import {DurableObject} from 'cloudflare:workers';
 import {SQLiteObservationStore,durableObjectSqlPort} from '../storage/sqlite.js';
 import {fixtureProviders} from '../providers/fixtures.js';
@@ -25,6 +26,18 @@ export class DealAgent extends DurableObject {
   async alarm(){await this.controller.execute({scheduled:true});}
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(path==='/api/guide'||path==='/internal/guide/context'){
+      const profile=this.connector.get('guideProfile'),messages=this.connector.get('guideMessages',[]);
+      return path==='/api/guide'?json({profile,messages}):json({profile,pending:messages.find(m=>m.answer===null)??null});
+    }
+    if(['/api/guide/profile','/api/guide/question','/internal/guide/answer'].includes(path)){
+      try{
+        const raw=await request.json();
+        if(path.endsWith('/profile')){const profile=validateProfile(raw);this.connector.put('guideProfile',profile);return json({profile});}
+        const ok=path.endsWith('/answer')?answerQuestion(this.connector,raw.id,raw.answer):queueQuestion(this.connector,raw.text);
+        return json({ok},ok?200:409);
+      }catch{return json({error:'invalid_message'},400);}
+    }
     if(request.method==='GET'&&path==='/internal/telemetry')return json(this.connector.metrics());
     if(request.method==='POST'&&path==='/internal/connector/import'){
       const {batch,hash}=await request.json();const result=this.connector.import(batch,hash);return json(result,result.httpStatus??200);

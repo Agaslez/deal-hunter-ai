@@ -1,4 +1,5 @@
-import {authorizeBridge,authorizeSignedBridge,canonicalBatch} from './alert-bridge.js';
+import {runnerKey} from './runner-key.js';
+import {authorizeBridge,verifySigned,authorizeSignedBridge,canonicalBatch} from './alert-bridge.js';
 import {connectorBatch} from '../providers/kleinanzeigen.js';
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 export const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
@@ -14,6 +15,14 @@ export async function route(request,env){
  if(pathname==='/health'&&request.method==='GET')return json({status:'ok',mode:'fixture',live:false,commit:env.BUILD_COMMIT??null,workflow:env.BUILD_WORKFLOW??null});
  if(pathname==='/api/progress'&&request.method==='GET'&&!search){
   try{const r=await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/internal/telemetry'));const m=await r.json();return json({...m,serverTime:new Date().toISOString(),deployedCommit:env.BUILD_COMMIT??null,deployedWorkflow:env.BUILD_WORKFLOW??null});}catch{return json({error:'telemetry_unavailable'},503);}
+ }
+ if(['/api/guide/runner/context','/api/guide/runner/answer'].includes(pathname)){
+   if(search||request.method!=='POST'||new URL(request.url).protocol!=='https:')return json({error:'unauthorized'},401);
+   const action=pathname.split('/').at(-1);
+   let body;try{body=await readAlert(request);}catch{return json({error:'invalid_body'},413);}
+   const valid=await verifySigned(request,env.GUIDE_RUNNER_KEY??runnerKey,body,Date.now(),(t,n,b)=>['deal-guide-v1',action,t,n,b].join('\n'));
+   if(!valid)return json({error:'unauthorized'},401);
+   return env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/internal/guide/'+action,{method:'POST',body}));
  }
  if(pathname==='/api/bridge/alerts'){
    const u=new URL(request.url),localTest=env.ALLOW_INSECURE_LOCAL_TESTS==='true'&&['127.0.0.1','localhost'].includes(u.hostname);
@@ -42,12 +51,12 @@ export async function route(request,env){
   if(access.status===429)return new Response(JSON.stringify({error:'too_many_attempts'}),{status:429,headers:{...headers,'retry-after':'60'}});
   if(access.status!==204)return json({error:'unauthorized'},401);
  }catch{return json({error:'runtime_unavailable'},503);}
- const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST','/api/search-tasks':'GET','/api/search-tasks/add':'POST','/api/search-tasks/remove':'POST','/api/listings/saved':'GET','/api/listings/save':'POST','/api/listings/history':'GET','/api/settings':'GET','/api/settings/update':'POST'};
+ const routes={'/api/guide':'GET','/api/guide/profile':'POST','/api/guide/question':'POST','/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST','/api/search-tasks':'GET','/api/search-tasks/add':'POST','/api/search-tasks/remove':'POST','/api/listings/saved':'GET','/api/listings/save':'POST','/api/listings/history':'GET','/api/settings':'GET','/api/settings/update':'POST'};
  const method=routes[pathname];
  if(!Object.hasOwn(routes,pathname))return json({error:'not_found'},404);
  if(request.method!==method)return json({error:'method_not_allowed'},405);
  let body;
- if(['/api/alerts/import','/api/search-tasks/add','/api/search-tasks/remove','/api/listings/save','/api/settings/update'].includes(pathname)){
+ if(['/api/guide/profile','/api/guide/question','/api/alerts/import','/api/search-tasks/add','/api/search-tasks/remove','/api/listings/save','/api/settings/update'].includes(pathname)){
    if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='text/plain')return json({error:'unsupported_media_type'},415);
    try{body=await readAlert(request);}catch{return json({error:'invalid_or_oversize_alert'},413);}
  }
