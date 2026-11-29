@@ -3,6 +3,11 @@ import {createPrivateKey,sign,randomUUID} from 'node:crypto';
 import {ingestMessage} from '../src/runtime/alert-bridge.js';
 const token='synthetic-12';
 const link='https://www.ricardo.ch/de/a/synthetic-1234567890/';
+test.beforeEach(async({request})=>{
+ const headers={authorization:'Bearer '+token,'content-type':'text/plain'};
+ expect((await request.post('/api/settings/update',{headers,data:JSON.stringify({})})).ok()).toBeTruthy();
+ expect((await request.post('/api/listings/save',{headers,data:JSON.stringify({source:'kleinanzeigen',id:'1234567888',saved:false})})).ok()).toBeTruthy();
+});
 test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',async({page,context,request})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const reset=await request.post('/api/alerts/clear',{headers:{authorization:'Bearer '+token}});
