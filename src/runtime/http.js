@@ -1,3 +1,4 @@
+import {uiAsset} from '../ui/assets.js';
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 export const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
 async function digest(value){return new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));}
@@ -17,6 +18,7 @@ async function readAlert(request){
 }
 export async function route(request,env){
  const {pathname,search}=new URL(request.url);
+ if(!search&&request.method==='GET'){const asset=uiAsset(pathname);if(asset)return asset;}
  if(pathname==='/health'&&request.method==='GET')return json({status:'ok',mode:'fixture',live:false});
  if(search||!await authorized(request,env.AGENT_TOKEN))return json({error:'unauthorized'},401);
  const routes={'/api/status':'GET','/api/offers':'GET','/api/run':'POST','/api/enable':'POST','/api/disable':'POST','/api/alerts':'GET','/api/alerts/import':'POST','/api/alerts/clear':'POST'};

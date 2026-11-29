@@ -35,6 +35,8 @@ async function ready(){
 try{
   start();await ready();
   assert.equal((await request('/api/status',{auth:false})).status,401);
+  const shell=await fetch(url+'/');assert.equal(shell.status,200);assert.match(await shell.text(),/Deal Hunter AI/);assert.match(shell.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+  assert.equal((await fetch(url+'/app.js')).status,200);assert.equal((await fetch(url+'/app.css')).status,200);
   const fixtureLink='https://www.ricardo.ch/de/a/synthetic-1234567890/';
   const imported=await fetch(url+'/api/alerts/import',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:'fixture '+fixtureLink+'?tracking=private'});
   assert.equal(imported.status,200);assert.equal((await imported.json()).added,1);
