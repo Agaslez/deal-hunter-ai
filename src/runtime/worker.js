@@ -2,6 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {SQLiteObservationStore,durableObjectSqlPort} from '../storage/sqlite.js';
 import {fixtureProviders} from '../providers/fixtures.js';
 import {ingest} from '../providers/ingest.js';
+import {AlertInbox} from '../providers/alert-links.js';
 import {rankOffers} from '../core.js';
 import {AgentController} from './controller.js';
 import {json,route} from './http.js';
@@ -10,6 +11,7 @@ export class DealAgent extends DurableObject {
     super(ctx,env);
     this.storage=ctx.storage;
     this.store=new SQLiteObservationStore(durableObjectSqlPort(ctx.storage));
+    this.inbox=new AlertInbox(durableObjectSqlPort(ctx.storage));
     this.controller=new AgentController({storage:ctx.storage,run:now=>ingest(fixtureProviders(now),{store:this.store,now,allowLive:false})});
   }
   async alarm(){await this.controller.execute({scheduled:true});}
@@ -20,6 +22,9 @@ export class DealAgent extends DurableObject {
       const offers=Array.from(this.storage.sql.exec('SELECT payload FROM offer_observation ORDER BY rowid DESC LIMIT 100')).map(r=>JSON.parse(r.payload));
       return json({mode:'fixture',live:false,offers:rankOffers(offers)});
     }
+    if(request.method==='GET'&&path==='/api/alerts')return json({mode:'owner_import',live:false,candidates:this.inbox.list()});
+    if(request.method==='POST'&&path==='/api/alerts/import')return json({mode:'owner_import',live:false,...this.inbox.import(await request.text())});
+    if(request.method==='POST'&&path==='/api/alerts/clear'){this.inbox.clear();return json({status:'cleared'});}
     if(request.method==='POST'&&path==='/api/run')return json(await this.controller.execute());
     if(request.method==='POST'&&path==='/api/enable')return json(await this.controller.enable());
     if(request.method==='POST'&&path==='/api/disable')return json(await this.controller.disable());

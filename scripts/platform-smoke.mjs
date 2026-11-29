@@ -35,6 +35,12 @@ async function ready(){
 try{
   start();await ready();
   assert.equal((await request('/api/status',{auth:false})).status,401);
+  const fixtureLink='https://www.ricardo.ch/de/a/synthetic-1234567890/';
+  const imported=await fetch(url+'/api/alerts/import',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:'fixture '+fixtureLink+'?tracking=private'});
+  assert.equal(imported.status,200);assert.equal((await imported.json()).added,1);
+  assert.equal((await request('/api/alerts',{auth:false})).status,401);
+  const candidates=(await request('/api/alerts')).body.candidates;
+  assert.equal(candidates.length,1);assert.equal(candidates[0].url,fixtureLink);assert.equal(candidates[0].active,null);
   assert.equal((await request('/api/run')).status,405);
   assert.equal((await request('/api/status')).body.enabled,false);
   const run=await request('/api/run',{method:'POST'});
@@ -44,6 +50,9 @@ try{
   assert.equal((await request('/api/enable',{method:'POST'})).body.status,'enabled');
   await stop();start();await ready();
   const status=(await request('/api/status')).body;
+  assert.equal((await request('/api/alerts')).body.candidates.length,1);
+  assert.equal((await request('/api/alerts/clear',{method:'POST'})).body.status,'cleared');
+  assert.equal((await request('/api/alerts')).body.candidates.length,0);
   assert.equal(status.enabled,true);assert.equal(status.runs,1);
   assert.equal((await request('/api/offers')).body.offers.length,2);
   assert.equal((await request('/api/disable',{method:'POST'})).body.status,'disabled');
