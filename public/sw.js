@@ -1,4 +1,4 @@
-const CACHE='deal-hunter-shell-v5';
+const CACHE='deal-hunter-shell-v6';
 const SHELL=['/','/app.css','/app.js','/match-candidate.js','/manifest.webmanifest','/icon.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('deal-hunter-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

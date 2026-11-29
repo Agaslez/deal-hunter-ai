@@ -8,7 +8,7 @@ function listingURL(value,source){
  try{const u=new URL(value);const domain=source==='ricardo'?'ricardo.ch':source==='kleinanzeigen'?'kleinanzeigen.de':null;return domain&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname===domain||u.hostname==='www.'+domain)?u.href:null;}catch{return null;}
 }
 function lock(text='Wylogowano.'){
- epoch++;token='';enabled=false;candidates=[];$('token').value='';$('alert').value='';$('filter').value='';$('free-only').checked=false;$('working-only').checked=false;for(const id of ['center-lat','center-lon','center-radius','geo-note']){if(id==='geo-note')$(id).textContent='';else $(id).value='';}$('candidates').replaceChildren();$('offers').replaceChildren();$('tasks').replaceChildren();$('task-form').reset();$('count').textContent='0';for(const id of ['schedule','runs','last'])$(id).textContent='—';$('dashboard').hidden=true;$('login').hidden=false;message(text);
+ epoch++;token='';enabled=false;candidates=[];$('token').value='';$('alert').value='';$('filter').value='';$('free-only').checked=false;$('working-only').checked=false;$('repair-only').checked=false;for(const id of ['center-lat','center-lon','center-radius','geo-note']){if(id==='geo-note')$(id).textContent='';else $(id).value='';}$('candidates').replaceChildren();$('offers').replaceChildren();$('tasks').replaceChildren();$('task-form').reset();$('count').textContent='0';for(const id of ['schedule','runs','last'])$(id).textContent='—';$('dashboard').hidden=true;$('login').hidden=false;message(text);
 }
 async function api(path,method='GET',body){
  const session=epoch;const response=await fetch('/api/'+path,{method,headers:{authorization:'Bearer '+token,...(body!==undefined?{'content-type':'text/plain'}:{})},body,cache:'no-store',signal:AbortSignal.timeout(12000)});
@@ -23,12 +23,14 @@ function renderCandidates(){
  const center=coordinates(num('center-lat'),num('center-lon')),radius=num('center-radius');
  const invalid=radius!==null&&(!center||!Number.isFinite(radius)||radius<1||radius>500);
  $('geo-note').textContent=invalid?'Uzupełnij poprawne współrzędne i promień 1–500 km.':radius!==null?'Odległość w linii prostej; oferty bez współrzędnych są wykluczone.':'';
- const options={freeOnly:$('free-only').checked,workingOnly:$('working-only').checked,center,radius};
+ const options={freeOnly:$('free-only').checked,workingOnly:$('working-only').checked,repairOnly:$('repair-only').checked,center,radius};
  const filtered=invalid?[]:candidates.filter(c=>(!$('filter').value||c.source===$('filter').value)&&matchCandidate(c,options).included);$('count').textContent=String(filtered.length);$('candidates').replaceChildren();
  if(!filtered.length){$('candidates').append(element('p','Brak linków do wyświetlenia.'));return;}
  for(const c of filtered){const row=element('article',undefined,'item');const d=c.details;row.append(element('strong',d?.title??sourceName(c.source)+' · '+c.id));
  if(d){const claims={damage_or_ambiguous:'Uszkodzenie lub niejednoznaczny opis — odrzuć lub sprawdź',seller_claim_working:'Sprzedawca deklaruje sprawność',seller_claim_good:'Sprzedawca deklaruje dobry stan',unknown:'Stan nieznany'};
  row.append(element('small',(d.price===null?'Cena nieznana':d.free?'Za darmo (deklaracja)':d.price+' '+d.currency)+(d.location?' · '+d.location:'')),element('small',claims[d.claim]??'Stan nieznany'));
+  const hints={coffee_symptom_review:'Ekspres: opisany objaw — sprawdź koszt naprawy',high_risk:'Podwyższone ryzyko naprawy',unknown:'Koszt i usterka nieznane'};
+ if(hints[d.repairHint])row.append(element('small',hints[d.repairHint]));
  }const distance=matchCandidate(c,options).distance;if(distance!==null)row.append(element('small',distance.toFixed(1)+' km w linii prostej (dane z importu)'));row.append(element('small','Dostępność niezweryfikowana'));const url=listingURL(c.url,c.source);if(url){const a=element('a','Otwórz ogłoszenie');a.href=url;a.target='_blank';a.rel='noopener noreferrer';row.append(a);} $('candidates').append(row);}
 }
 function renderTasks(tasks){
@@ -59,7 +61,7 @@ $('task-form').addEventListener('submit',e=>{e.preventDefault();action(async()=>
  const task={term:$('task-term').value,provider:$('task-provider').value,place:$('task-place').value,radiusKm:optional('task-radius'),maxPrice:optional('task-budget')};
  const result=await api('search-tasks/add','POST',JSON.stringify(task));$('task-form').reset();await refresh();message(result.status==='exists'?'Poszukiwanie już zapisane.':'Zapisano poszukiwanie.');
 });});
-$('filter').addEventListener('change',renderCandidates);for(const id of ['free-only','working-only','center-lat','center-lon','center-radius'])$(id).addEventListener('input',renderCandidates);
+$('filter').addEventListener('change',renderCandidates);for(const id of ['free-only','center-lat','center-lon','center-radius'])$(id).addEventListener('input',renderCandidates);for(const [id,other] of [['working-only','repair-only'],['repair-only','working-only']])$(id).addEventListener('input',()=>{if($(id).checked)$(other).checked=false;renderCandidates();});
 $('clear').addEventListener('click',()=>{if(confirm('Usunąć wszystkie zaimportowane linki?'))action(async()=>{await api('alerts/clear','POST');await refresh();message('Skrzynka wyczyszczona.');});});
 window.addEventListener('offline',()=>{lock('Offline — dane prywatne zostały ukryte.');});
 window.addEventListener('pagehide',()=>lock('Sesja zakończona.'));
