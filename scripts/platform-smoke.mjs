@@ -34,6 +34,10 @@ async function ready(){
 }
 try{
   start();await ready();
+  const shell=await fetch(url+'/');assert.equal(shell.status,200);assert.match(await shell.text(),/DEAL HUNTER/);
+  const manifest=await fetch(url+'/manifest.webmanifest');assert.equal(manifest.status,200);assert.equal((await manifest.json()).display,'standalone');
+  for(const path of ['/app.js','/app.css','/sw.js','/icon.svg'])assert.equal((await fetch(url+path)).status,200);
+  assert.equal((await fetch(url+'/api/status')).status,401);
   assert.equal((await request('/api/status',{auth:false})).status,401);
   const fixtureLink='https://www.ricardo.ch/de/a/synthetic-1234567890/';
   const imported=await fetch(url+'/api/alerts/import',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:'fixture '+fixtureLink+'?tracking=private'});

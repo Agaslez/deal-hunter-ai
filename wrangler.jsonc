@@ -1,9 +1,7 @@
 {
-  "name": "deal-hunter-ai",
-  "main": "src/runtime/worker.js",
-  "compatibility_date": "2026-06-11",
-  "durable_objects": {"bindings": [{"name":"DEAL_AGENT","class_name":"DealAgent"}]},
-  "migrations": [{"tag":"v1","new_sqlite_classes":["DealAgent"]}],
-  "workers_dev": true,
-  "observability": {"enabled":false}
+ "name":"deal-hunter-ai","main":"src/runtime/worker.js","compatibility_date":"2026-06-11",
+ "assets":{"directory":"./public","run_worker_first":["/api/*","/health"]},
+ "durable_objects":{"bindings":[{"name":"DEAL_AGENT","class_name":"DealAgent"}]},
+ "migrations":[{"tag":"v1","new_sqlite_classes":["DealAgent"]}],
+ "workers_dev":true,"observability":{"enabled":false}
 }
