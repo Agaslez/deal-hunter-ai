@@ -43,8 +43,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Owner must configure the branch-restricted gpt-cloudflare environment secrets."
-            exit 1
+          missing=0
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN"
+            missing=1
+          else
+            echo "CLOUDFLARE_API_TOKEN: configured"
           fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_ACCOUNT_ID"
+            missing=1
+          else
+            echo "CLOUDFLARE_ACCOUNT_ID: configured"
+          fi
+          if [ "$missing" -ne 0 ]; then exit 1; fi
           ./node_modules/.bin/wrangler deploy --name deal-hunter-ai-gpt
