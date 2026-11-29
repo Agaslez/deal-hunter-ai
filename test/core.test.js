@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {scoreOffer,rankOffers} from '../src/core.js';
+const now = Date.parse('2026-11-29T08:00:00Z');
+const base = {source:'ricardo',id:'fixture',title:'Synthetic test',url:'https://www.ricardo.ch/',active:true,saleType:'fixed',condition:'working',priceCHF:20,distanceKm:10,extraCostsCHF:5,marketValueCHF:200,valuationVerified:true,publishedAt:'2026-11-29T07:00:00Z'};
+const evaluate = changes => scoreOffer({...base,...changes},{now});
+test('round trip, extras, ranking',()=>{const r=evaluate({});assert.equal(r.totalCHF,35);assert.equal(r.estimatedMarginCHF,165);assert.equal(r.score,83);});
+test('free offer is valid',()=>assert.equal(evaluate({priceCHF:0}).totalCHF,15));
+test('unknown price is not free',()=>assert.equal(evaluate({priceCHF:null}).status,'review'));
+test('unknown valuation cannot rank',()=>assert.equal(evaluate({valuationVerified:false}).status,'review'));
+test('auction and broken goods need review',()=>{assert.equal(evaluate({saleType:'auction'}).status,'review');assert.equal(evaluate({condition:'broken'}).status,'review');});
+test('stale, distant, inactive offers not ranked',()=>{assert.equal(evaluate({publishedAt:'2026-11-27T00:00:00Z'}).status,'excluded');assert.equal(evaluate({distanceKm:51}).status,'excluded');assert.equal(evaluate({active:false}).status,'review');});
+test('unsafe source URL rejected',()=>assert.equal(evaluate({url:'https://ricardo.ch.evil.example/'}).status,'invalid'));
+test('deduplication and sorting',()=>{const list=rankOffers([base,base,{...base,id:'free',priceCHF:0}],{now});assert.equal(list.length,2);assert.equal(list[0].key,'ricardo:free');});
