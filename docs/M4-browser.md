@@ -1,0 +1,3 @@
+# Browser acceptance gate
+
+Playwright upstream (Apache-2.0), version 1.65.1 from https://github.com/microsoft/playwright/releases/tag/v1.65.1. Mobile WebKit and Chromium exercise the real local Worker and PWA, including invalid token, import/dedup, canonical links, filter, no horizontal overflow, logout and offline static shell. All inputs synthetic. No screenshots or trace containing private data. Dependencies are exact top-level versions but not yet a locked transitive tree. Physical iPhone installation, Apple touch PNG icons and Web Push remain separate gates. Browser emulation is not physical iOS acceptance.
