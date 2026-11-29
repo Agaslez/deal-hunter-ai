@@ -1,6 +1,6 @@
 {
-  "asOf": "2026-11-29T10:51:44Z",
-  "basisCommit": "e73b29f769999a2f9d6451e7ea2ac33581bc9748",
+  "asOf": "2026-11-29T10:57:33Z",
+  "basisCommit": "188e9075d6304a4ae37e8d6ed590e3b8f7f48eeb",
   "items": [
     {
       "name": "Infrastruktura Cloudflare",
@@ -45,7 +45,7 @@
     {
       "name": "Analiza stanu technicznego",
       "percent": 70,
-      "note": "Deklaracje sprzedawcy, nie pomiar sprawności"
+      "note": "Tryb sprawne / ekspresy do diagnostyki; CI PASS. Brak niezależnej diagnozy."
     },
     {
       "name": "Ranking opłacalności",
@@ -55,12 +55,12 @@
     {
       "name": "Rzeczywiste źródła",
       "percent": 25,
-      "note": "Konektor w ChatGPT; brak autonomicznego dostępu Workera"
+      "note": "Most alertów Gmail w testach; wymaga konfiguracji i zgody właściciela."
     },
     {
       "name": "Filtrowanie geograficzne",
       "percent": 20,
-      "note": "Wcześniej zapis kryteriów; nowy filtr współrzędnych w testach. Brak źródła live."
+      "note": "Filtr współrzędnych i promienia przeszedł CI; bez danych live."
     },
     {
       "name": "Monitoring autonomiczny",
@@ -93,11 +93,11 @@
       "note": "Bramka końcowa — niezaliczona"
     }
   ],
-  "priority": "Autoryzowane źródło ofert; testy filtra darmowe/sprawne/w promieniu; dowody przed odbiorem.",
+  "priority": "Uruchomić dopływ oficjalnych alertów Gmail i potwierdzić pierwsze rzeczywiste ogłoszenia.",
   "lastVerifiedCI": {
-    "runId": 46254220971,
-    "headSha": "e73b29f769999a2f9d6451e7ea2ac33581bc9748",
-    "verifiedAt": "2026-11-29T10:51:44Z",
+    "runId": 46254712017,
+    "headSha": "188e9075d6304a4ae37e8d6ed590e3b8f7f48eeb",
+    "verifiedAt": "2026-11-29T10:57:33Z",
     "jobs": [
       {
         "name": "gate",

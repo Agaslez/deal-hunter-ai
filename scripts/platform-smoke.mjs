@@ -10,7 +10,7 @@ const url='http://127.0.0.1:'+port;
 const token='synthetic-12';
 let processHandle, exited;
 function start(){
-  processHandle=spawn('npm',['exec','--yes','--package=wrangler@4.113.0','--','wrangler','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',dir,'--var','AGENT_TOKEN:'+token],{stdio:'inherit',detached:true,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
+  processHandle=spawn('npm',['exec','--yes','--package=wrangler@4.113.0','--','wrangler','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',dir,'--var','AGENT_TOKEN:'+token,'--var','ALERT_INGEST_TOKEN:'+'a'.repeat(64)],{stdio:'inherit',detached:true,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'}});
   exited=new Promise(resolve=>{processHandle.once('exit',resolve);processHandle.once('error',resolve);});
 }
 async function stop(){
@@ -49,6 +49,9 @@ try{
   const imported=await fetch(url+'/api/alerts/import',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:'fixture '+fixtureLink+'?tracking=private'});
   assert.equal(imported.status,200);assert.equal((await imported.json()).added,1);
   assert.equal((await request('/api/alerts',{auth:false})).status,401);
+  const bridge=await fetch(url+'/api/bridge/alerts',{method:'POST',headers:{authorization:'Bearer '+'a'.repeat(64),'content-type':'application/json'},body:JSON.stringify([fixtureLink])});
+  assert.equal(bridge.status,200);assert.equal((await bridge.json()).added,0);
+  assert.equal((await fetch(url+'/api/bridge/alerts',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify([fixtureLink])})).status,401);
   const candidates=(await request('/api/alerts')).body.candidates;
   assert.equal(candidates.length,1);assert.equal(candidates[0].url,fixtureLink);assert.equal(candidates[0].active,null);
   assert.equal((await request('/api/run')).status,405);

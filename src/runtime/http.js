@@ -1,3 +1,4 @@
+import {authorizeBridge,canonicalBatch} from './alert-bridge.js';
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 export const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
 async function readAlert(request){
@@ -10,6 +11,14 @@ async function readAlert(request){
 export async function route(request,env){
  const {pathname,search}=new URL(request.url);
  if(pathname==='/health'&&request.method==='GET')return json({status:'ok',mode:'fixture',live:false});
+ if(pathname==='/api/bridge/alerts'){
+   if(search||!await authorizeBridge(request,env))return json({error:'unauthorized'},401);
+   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+   if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return json({error:'unsupported_media_type'},415);
+   let text;try{text=await readAlert(request);}catch{return json({error:'invalid_or_oversize_alert'},413);}
+   let links;try{links=canonicalBatch(text);}catch{return json({error:'invalid_batch'},400);}
+   try{return await env.DEAL_AGENT.getByName('owner').fetch(new Request('https://internal/api/alerts/import',{method:'POST',body:links,headers:{'content-type':'text/plain'}}));}catch{return json({error:'runtime_unavailable'},503);}
+ }
  const credential=request.headers.get('authorization');
  if(search||!credential?.startsWith('Bearer ')||credential.length>519||typeof env.AGENT_TOKEN!=='string'||env.AGENT_TOKEN.length<12||env.AGENT_TOKEN.length>512)return json({error:'unauthorized'},401);
  let agent;
