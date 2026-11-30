@@ -93,6 +93,7 @@ test('public progress shortcut: clock, milestones, GitHub failure handling, no a
 test('structured source cards, XSS safety, saved state, history and private filters',async({page,request})=>{
  const reset=await request.post('/api/alerts/clear',{headers:{authorization:'Bearer '+token}});expect(reset.ok()).toBeTruthy();
  await request.post('/api/settings/update',{headers:{authorization:'Bearer '+token,'content-type':'text/plain'},data:JSON.stringify({})});
+ await page.route('https://img.kleinanzeigen.de/api/v1/prod-ads/images/synthetic.jpg',route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jw6kAAAAASUVORK5CYII=','base64')}));
  const batchId=randomUUID(),timestamp=String(Date.now());
  const batch={schemaVersion:1,batchId,observedAt:new Date().toISOString(),records:[{id:1234567888,title:'Synthetic Saeco Incanto <script>window.injected=true</script>',url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567888',price:'Zu verschenken',location:'Synthetic town',description:'Kaffee kommt aus einer Düse nur tröpfchenweise',image:'https://img.kleinanzeigen.de/api/v1/prod-ads/images/synthetic.jpg',lat:0,lon:0.2},{id:1234567889,title:'Synthetic Dolce Gusto Kapselmaschine',url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567889',price:'Zu verschenken'}]};
  const text=JSON.stringify(batch),signature=sign(null,Buffer.from(ingestMessage(timestamp,batchId,text)),createPrivateKey(process.env.PLAYWRIGHT_INGEST_KEY)).toString('base64url');
@@ -101,6 +102,8 @@ test('structured source cards, XSS safety, saved state, history and private filt
  const replay=await request.post('/api/bridge/alerts',{headers,data:text});expect((await replay.json()).replayed).toBe(true);
  await page.goto('/');await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();
  await expect(page.locator('#candidates')).toContainText('Synthetic Saeco');await expect(page.locator('#candidates')).toContainText('Ograniczony wypływ kawy');await expect(page.locator('#candidates')).toContainText('Ostatnia obserwacja');
+ await page.locator('#candidates img').scrollIntoViewIfNeeded();
+ await expect.poll(()=>page.locator('#candidates img').evaluate(img=>img.naturalWidth)).toBe(1);
  expect(await page.evaluate(()=>window.injected)).toBeUndefined();await expect(page.locator('#candidates img')).toHaveAttribute('loading','lazy');
  await page.getByRole('button',{name:'Zapisz ofertę',exact:true}).click();await page.getByLabel('Widok ofert').selectOption('saved');await expect(page.locator('#count')).toHaveText('1');
  await page.getByLabel('Widok ofert').selectOption('history');await expect(page.locator('#candidates')).toContainText('Zmiana nr');
@@ -124,4 +127,21 @@ test('guide saves reviewed preferences and reopens a queued question',async({pag
  }
  await expect(page.locator('#guide-log')).toContainText('Oczekuje');
  await page.getByRole('button',{name:'Wyloguj'}).click();await expect(page.locator('#guide-log')).toBeEmpty();
+});
+
+test('a Swiss one-franc auction remains reviewable outside the deals view',async({page,request})=>{
+ const auth={authorization:'Bearer '+token,'content-type':'text/plain'};
+ await request.post('/api/settings/update',{headers:auth,data:'{}'});
+ const url='https://www.ricardo.ch/de/a/synthetic-review-1234567881/';
+ const response=await request.post('/api/alerts/import',{headers:auth,data:JSON.stringify([{url,title:'Synthetic price review',price:'1 CHF',saleType:'auction'}])});
+ expect(response.ok()).toBeTruthy();
+ await page.goto('/');
+ await page.getByLabel('Token dostępu').fill(token);
+ await page.getByRole('button',{name:'Połącz',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Twój agent'})).toBeVisible();
+ await expect(page.locator('#candidates')).not.toContainText('Synthetic price review');
+ await page.getByLabel('Widok ofert').selectOption('review');
+ const row=page.locator('#listing-ricardo-1234567881');
+ await expect(row).toContainText('Cena wywoławcza aukcji');
+ await expect(row.getByRole('link')).toHaveAttribute('href',url);
 });

@@ -1,13 +1,12 @@
 import {decodeHTMLStrict as decode} from 'entities';
 import {listingLink} from './alert-links.js';
 import {parsePrice,conditionClaim} from './deal-evidence.js';
-import {coordinates} from '../../public/match-candidate.js';
+import {coordinates,listingImage} from '../../public/match-candidate.js';
 import {repairHint} from '../../public/repair-triage.js';
 import {coffeeCategory,symptomReview} from '../../public/listing-analysis.js';
 
 const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 function date(value,now){if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT/.test(value))return null;const n=Date.parse(value);return Number.isFinite(n)&&n<=now?new Date(n).toISOString():null;}
-function image(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='img.kleinanzeigen.de'&&!u.username&&!u.password&&!u.port&&u.pathname.startsWith('/api/v1/prod-ads/images/')?u.href:null;}catch{return null;}}
 
 // No remote requests. Connector data and seller claims are untrusted evidence.
 export function kleinanzeigenListing(raw,observedAt,now=Date.now()){
@@ -22,7 +21,8 @@ export function kleinanzeigenListing(raw,observedAt,now=Date.now()){
  let priceAmount=numeric===null?parsePrice(raw.price):parsePrice(numeric);
  const priceText=clean(raw.price,120);
  const explicitFree=/^(zu verschenken|gratis|kostenlos|free)$/i.test(priceText);
- const contradictory=explicitFree&&numeric!==null&&numeric!==0;
+ const stated=parsePrice(priceText);
+ const contradictory=numeric!==null&&stated!==null&&numeric!==stated;
  if(contradictory)priceAmount=null;
  const swap=/\b(?:tausch\w*|spende\w*|symbolisch\w*|platzhalter\w*|vb|verhandlungsbasis|gegen\s+(?:süß|suess|schokolade|kaffee|bier))\b/i.test(title+' '+description+' '+priceText);
  const currency=raw.currency===undefined?'EUR':['EUR','CHF','PLN'].includes(raw.currency)?raw.currency:null;
@@ -31,9 +31,9 @@ export function kleinanzeigenListing(raw,observedAt,now=Date.now()){
  const claim=conditionClaim(title,description);
  const repair=repairHint(title,description),category=coffeeCategory(title,description);
  const priceKind=contradictory?'contradictory':swap?'exchange_or_symbolic':explicitFree&&priceAmount===0?'gift':priceAmount===1?'symbolic_possible':priceAmount===null?'unknown':'advertised';
- return {source:'kleinanzeigen',externalId,title,description,canonicalUrl:link.url,imageUrl:image(raw.imageUrl??raw.image),priceAmount,currency,priceKind,priceText,condition:claim,location:clean(raw.location,120)||null,latitude:point?.lat??null,longitude:point?.lon??null,observedAt:seen,sourcePublishedAt:date(raw.sourcePublishedAt??raw.publishedAt,now),availabilityStatus:'unknown',verificationStatus:'source_observed',defectDescription:symptomReview(title,description).symptom,category,analysis:{repairHint:repair,...symptomReview(title,description),valuationStatus:'requires_valuation',profit:null},
+ return {source:'kleinanzeigen',externalId,title,description,canonicalUrl:link.url,imageUrl:listingImage(raw.imageUrl??raw.image,link.source),priceAmount,currency,priceKind,priceText,condition:claim,location:clean(raw.location,120)||null,latitude:point?.lat??null,longitude:point?.lon??null,observedAt:seen,sourcePublishedAt:date(raw.sourcePublishedAt??raw.publishedAt,now),availabilityStatus:'unknown',verificationStatus:'source_observed',defectDescription:symptomReview(title,description).symptom,category,analysis:{repairHint:repair,...symptomReview(title,description),valuationStatus:'requires_valuation',profit:null},
  // Compatibility with the existing candidate renderer and matching engine.
- price:priceAmount,free:priceAmount===0&&priceKind==='gift',saleType:priceKind==='gift'?'gift':'unknown',claim,repairHint:repair,coordinates:point,origin:'kleinanzeigen_connector',active:null};
+ price:priceAmount,free:priceAmount===0&&priceKind==='gift',saleType:raw.saleType==='auction'?'auction':priceKind==='gift'?'gift':'unknown',claim,repairHint:repair,coordinates:point,origin:'kleinanzeigen_connector',active:null};
 }
 
 export function connectorBatch(text,now=Date.now()){
