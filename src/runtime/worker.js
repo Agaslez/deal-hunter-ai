@@ -1,3 +1,4 @@
+import {signingKeys,validateSubscription,deliverPush} from './apple-push.js';
 import {validateProfile,queueQuestion,answerQuestion} from './guide.js';
 import {DurableObject} from 'cloudflare:workers';
 import {SQLiteObservationStore,durableObjectSqlPort} from '../storage/sqlite.js';
@@ -26,6 +27,31 @@ export class DealAgent extends DurableObject {
   async alarm(){await this.controller.execute({scheduled:true});}
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(path==='/internal/push/drain'){
+      await deliverPush(this.connector);
+      return json({ok:true});
+    }
+    if(path==='/api/push/key')return json({publicKey:(await signingKeys(this.connector)).publicKey});
+    if(path==='/api/push/enable'){
+      let subscription;
+      try{subscription=await validateSubscription(await request.json());}catch{return json({error:'invalid_apple_subscription'},400);}
+      const current=this.connector.get('appleSubscription');
+      if(current && current.endpoint!==subscription.endpoint)return json({error:'another_device_enabled'},409);
+      if(!current)this.storage.transactionSync(()=>{
+        this.connector.put('appleSubscription',subscription);
+        this.connector.put('pushStatus','active');
+        this.connector.db.exec('INSERT INTO push_queue(id,due) VALUES(?,?)','test'+crypto.randomUUID().replaceAll('-','').slice(4),Date.now());
+      });
+      return json({ok:true});
+    }
+    if(path==='/api/push/disable'){
+      this.storage.transactionSync(()=>{
+        this.connector.put('appleSubscription',null);
+        this.connector.put('pushStatus','off');
+        this.connector.db.exec('DELETE FROM push_queue');
+      });
+      return json({ok:true});
+    }
     if(path==='/api/guide'||path==='/internal/guide/context'){
       const profile=this.connector.get('guideProfile'),messages=this.connector.get('guideMessages',[]);
       return path==='/api/guide'?json({profile,messages}):json({profile,pending:messages.find(m=>m.answer===null)??null,history:messages.filter(m=>m.answer!==null).slice(-6)});
@@ -50,7 +76,7 @@ export class DealAgent extends DurableObject {
       try{const raw=await request.json();const settings={};for(const key of ['centerLat','centerLon','radius','maxPrice']){const value=raw[key]??null;if(value!==null&&(typeof value!=='number'||!Number.isFinite(value)))throw Error();settings[key]=value;}if(settings.centerLat!==null&&Math.abs(settings.centerLat)>90||settings.centerLon!==null&&Math.abs(settings.centerLon)>180||settings.radius!==null&&(settings.radius<1||settings.radius>500)||settings.maxPrice!==null&&(settings.maxPrice<0||settings.maxPrice>1000000))throw Error();settings.currency=['EUR','CHF','PLN'].includes(raw.currency)?raw.currency:'EUR';this.connector.put('settings',settings);return json({settings});}catch{return json({error:'invalid_settings'},400);}
     }
     if(request.method==='POST'&&path==='/internal/auth')return new Response(null,{status:await this.auth.check(request.headers.get('authorization'),this.secret)});
-    if(request.method==='GET'&&path==='/api/status')return json({...await this.controller.status(),connector:this.connector.metrics(),automaticSource:false});
+    if(request.method==='GET'&&path==='/api/status')return json({...await this.controller.status(),connector:this.connector.metrics(),push:{enabled:Boolean(this.connector.get('appleSubscription')),status:this.connector.get('pushStatus','off'),lastAcceptedAt:this.connector.get('pushLastAcceptedAt')},automaticSource:false});
     if(request.method==='GET'&&path==='/api/offers'){
       const offers=Array.from(this.storage.sql.exec('SELECT payload FROM offer_observation ORDER BY rowid DESC LIMIT 100')).map(r=>JSON.parse(r.payload));
       return json({mode:'fixture',live:false,offers:rankOffers(offers)});
@@ -75,4 +101,7 @@ export class DealAgent extends DurableObject {
     return json({error:'not_found'},404);
   }
 }
-export default {fetch:route,email:receiveAlertEmail};
+export default {fetch:route,email:receiveAlertEmail,async scheduled(event,env){
+  const result=await env.DEAL_AGENT.getByName('owner').fetch('https://internal/internal/push/drain',{method:'POST'});
+  if(!result.ok)throw Error('push_queue_unavailable');
+}};

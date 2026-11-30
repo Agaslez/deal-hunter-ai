@@ -85,6 +85,15 @@ try{
   assert.equal((await request('/api/offers')).body.offers.length,2);
   assert.equal((await request('/api/disable',{method:'POST'})).body.status,'disabled');
   assert.equal((await request('/api/status')).body.enabled,false);
+  assert.equal((await request('/api/push/key',{auth:false})).status,401);
+  const serverKey=(await request('/api/push/key')).body;
+  assert.deepEqual(Object.keys(serverKey),['publicKey']);
+  assert.equal(serverKey.publicKey.length,87);
+  const registration=await fetch(url+'/api/push/enable',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'text/plain'},body:JSON.stringify({endpoint:'https://web.push.apple.com/synthetic-test',keys:{p256dh:serverKey.publicKey,auth:Buffer.alloc(16,7).toString('base64url')}})});
+  assert.equal(registration.status,200);
+  assert.equal((await request('/api/status')).body.push.enabled,true);
+  assert.equal((await request('/api/push/disable',{method:'POST'})).status,200);
+  assert.equal((await request('/api/status')).body.push.enabled,false);
   for(let i=0;i<10;i++)assert.equal((await fetch(url+'/api/status',{headers:{authorization:'Bearer wrong'}})).status,401);
   assert.equal((await request('/api/status')).status,429);
   console.log('PLATFORM_SMOKE_PASS: real local workerd, auth, SQLite persistence across restart, alarm enable/disable and run controls. Synthetic listings only.');
