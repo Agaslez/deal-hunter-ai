@@ -114,3 +114,12 @@ test('Apple queue survives replay and restart, uses encrypted Web Push and retri
    assert.equal(restarted.get('pushLastAcceptedAt'),new Date(now+600000).toISOString());
  }finally{db.close();}
 });
+
+test('recognizes complete model titles while keeping named spare parts and requests out',()=>{
+ for(const title of ['Miele Einbau-Kaffeemaschine CVA4085 gebraucht','Melitta Caffeo Barista T – defekt']){
+   assert.equal(connectorBatch(body([{...raw,title,description:''}]),now).rows.length,1);
+ }
+ for(const title of ['Miele CVA 4085 Wassertank','Melitta Caffeo Barista T Bedienungsanleitung','Suche Melitta Caffeo Barista T']){
+   assert.equal(connectorBatch(body([{...raw,title,description:''}]),now).rows.length,0);
+ }
+});
