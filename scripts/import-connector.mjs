@@ -1,3 +1,4 @@
+import {postToWorker} from './worker-transport.mjs';
 import {readFile} from 'node:fs/promises';
 import {createPrivateKey,sign,randomUUID} from 'node:crypto';
 import {ingestMessage} from '../src/runtime/alert-bridge.js';
@@ -12,7 +13,7 @@ const signature=sign(null,Buffer.from(ingestMessage(timestamp,batch.batchId,body
 let last;
 for(let attempt=0;attempt<3;attempt++){
  try{
-  const r=await fetch('https://deal-hunter-ai-gpt.stt-pitek.workers.dev/api/bridge/alerts',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'content-type':'application/json','x-ingest-timestamp':timestamp,'x-ingest-nonce':batch.batchId,'x-ingest-signature':signature},body});
+  const r=await postToWorker('/api/bridge/alerts',{'content-type':'application/json','x-ingest-timestamp':timestamp,'x-ingest-nonce':batch.batchId,'x-ingest-signature':signature},body,15000);
   const result=await r.json();
   if(!r.ok){if(r.status<500&&r.status!==429){console.error(JSON.stringify({httpStatus:r.status,error:result.error}));process.exit(1);}throw Error('temporary_import_failure');}
   console.log(JSON.stringify({httpStatus:r.status,...result}));process.exit(0);
