@@ -20,7 +20,10 @@ test('mobile PWA: login, import, deduplicate, filter, logout, offline privacy',a
   await page.getByLabel('Token dostępu').fill(token);
   await page.getByRole('button',{name:'Połącz',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Twój agent'})).toBeVisible();
-  await expect(page.locator('.warning')).toContainText('Brak aktywnych źródeł live');
+  await expect(page.locator('#source-status')).toContainText('wyszukiwan');
+  await expect(page.locator('#push-off')).toBeHidden();
+  await page.locator('#push-on').click();
+  await expect(page.locator('#message')).toContainText('ekranu początkowego');
   await page.getByLabel('Szukany produkt (najlepiej po niemiecku)').fill('Synthetic TV');
   await page.getByLabel('Maksymalna cena (waluta portalu)').fill('0');
   await page.getByRole('button',{name:'Zapisz poszukiwanie'}).click();

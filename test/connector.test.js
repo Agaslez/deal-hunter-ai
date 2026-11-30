@@ -75,3 +75,42 @@ test('structured imports reject wanted ads and branded cleaning supplies before 
  const [machine]=connectorBatch(body([row('Kaffeevollautomat mit Reinigungstabletten &amp; Zubeh&ouml;r')]),now).rows;
  assert.equal(machine.title,'Kaffeevollautomat mit Reinigungstabletten & Zubehör');
 });
+
+test('Apple queue survives replay and restart, uses encrypted Web Push and retries with the same topic',async()=>{
+ const {validateSubscription,deliverPush,signingKeys}=await import('../src/runtime/apple-push.js');
+ const db=new DatabaseSync(':memory:');
+ try{
+   const {store}=setup(db);
+   const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+   const p256dh=Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url');
+   const keys={p256dh,auth:Buffer.alloc(16,7).toString('base64url')};
+   await assert.rejects(validateSubscription({endpoint:'https://example.org/test',keys}));
+   const sub=await validateSubscription({endpoint:'https://web.push.apple.com/synthetic',keys});
+   store.put('appleSubscription',sub);
+   const batch=connectorBatch(body(),now);
+   assert.equal(store.import(batch,'hash',now).notifyCount,0);
+   assert.equal(store.import(batch,'hash',now).replayed,true);
+   assert.equal(store.import({...batch,batchId:'synthetic-another-batch'},'another',now).added,0);
+   const restarted=setup(db).store;
+   assert.equal((await signingKeys(store)).publicKey,(await signingKeys(restarted)).publicKey);
+   const topics=[];
+   const send=async(endpoint,init)=>{
+     assert.equal(endpoint,sub.endpoint);
+     assert.equal(init.redirect,'error');
+     assert.match(init.headers.get('authorization'),/^vapid /);
+     assert.equal(init.headers.get('content-encoding'),'aes128gcm');
+     assert.equal(init.body.byteLength,4096);
+     topics.push(init.headers.get('topic'));
+     return new Response(null,{status:topics.length===1?429:201,headers:{'retry-after':'600'}});
+   };
+   await deliverPush(restarted,send,now);
+   await deliverPush(restarted,send,now+599999);
+   assert.equal(topics.length,1);
+   await deliverPush(restarted,send,now+600000);
+   await deliverPush(restarted,send,now+700000);
+   assert.equal(topics.length,2);
+   assert.equal(topics[0],topics[1]);
+   assert.equal(db.prepare('SELECT count(*) n FROM push_queue').get().n,0);
+   assert.equal(restarted.get('pushLastAcceptedAt'),new Date(now+600000).toISOString());
+ }finally{db.close();}
+});
