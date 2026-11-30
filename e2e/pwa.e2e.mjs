@@ -90,6 +90,10 @@ test('public progress shortcut: clock, milestones, GitHub failure handling, no a
 });
 
 
+// Playwright cannot intercept requests owned by WebKit's service worker. The
+// offline-shell test above exercises the installed worker without interception.
+test.describe('controlled marketplace image response',()=>{
+test.use({serviceWorkers:'block'});
 test('structured source cards, XSS safety, saved state, history and private filters',async({page,request})=>{
  const reset=await request.post('/api/alerts/clear',{headers:{authorization:'Bearer '+token}});expect(reset.ok()).toBeTruthy();
  await request.post('/api/settings/update',{headers:{authorization:'Bearer '+token,'content-type':'text/plain'},data:JSON.stringify({})});
@@ -114,6 +118,8 @@ test('structured source cards, XSS safety, saved state, history and private filt
  await page.getByRole('button',{name:'Wyloguj'}).click();await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();await expect(page.getByLabel('Maksymalna cena',{exact:true})).toHaveValue('0');
  await expect(page.getByRole('button',{name:'Usuń z zapisanych'})).toBeVisible();
  const publicStatus=await request.get('/api/progress');expect(JSON.stringify(await publicStatus.json())).not.toContain('Synthetic town');
+});
+
 });
 
 test('guide saves reviewed preferences and reopens a queued question',async({page})=>{
