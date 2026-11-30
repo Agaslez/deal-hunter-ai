@@ -1,3 +1,4 @@
+import {priceReviewReason} from '../../public/match-candidate.js';
 // Extends the existing inbox tables. All batch writes and their receipts are atomic.
 export class ConnectorStore {
  constructor(port){
@@ -25,7 +26,7 @@ export class ConnectorStore {
    if(prior)return prior.hash===hash?{...JSON.parse(prior.payload),replayed:true,notifyCount:0}:{error:'batch_conflict',httpStatus:409};
    if(!this.takeRate(now))return {error:'rate_limited',httpStatus:429};
    const applePush=Boolean(this.get('appleSubscription'));
-   let added=0,changed=0,unchanged=0;
+   let added=0,changed=0,unchanged=0,eligibleAdded=0;
    for(const row of batch.rows){
     const [old]=Array.from(this.db.exec('SELECT c.first_seen,c.last_seen,e.payload FROM alert_candidate c LEFT JOIN alert_evidence e ON c.source=e.source AND c.id=e.id WHERE c.source=? AND c.id=?',row.source,row.externalId));
     // An older observation must not roll back newer source evidence.
@@ -33,14 +34,16 @@ export class ConnectorStore {
     const previous=old?.payload?JSON.parse(old.payload):null;
     const stable=r=>{if(!r)return null;const {observedAt,firstSeenAt,lastSeenAt,...rest}=r;return JSON.stringify(rest);};
     const different=stable(previous)!==stable(row);
-    if(!old && applePush)this.db.exec('INSERT INTO push_queue(id,listing,due) VALUES(?,?,?)',crypto.randomUUID().replaceAll('-',''),row.source+'-'+row.externalId,now);
+    const eligibleNew=!old && Number.isFinite(row.price) && !priceReviewReason(row);
+    if(eligibleNew)eligibleAdded++;
+    if(eligibleNew && applePush)this.db.exec('INSERT INTO push_queue(id,listing,due) VALUES(?,?,?)',crypto.randomUUID().replaceAll('-',''),row.source+'-'+row.externalId,now);
     if(!old)added++;else if(different)changed++;else unchanged++;
     const seen=Date.parse(row.observedAt);
     this.db.exec('INSERT INTO alert_candidate(source,id,url,first_seen,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(source,id) DO UPDATE SET url=excluded.url,last_seen=excluded.last_seen',row.source,row.externalId,row.canonicalUrl,old?.first_seen??seen,seen);
     this.db.exec('INSERT INTO alert_evidence(source,id,payload) VALUES(?,?,?) ON CONFLICT(source,id) DO UPDATE SET payload=excluded.payload',row.source,row.externalId,JSON.stringify(row));
     if(different){const [rev]=Array.from(this.db.exec('SELECT MAX(revision) AS revision FROM listing_history WHERE source=? AND id=?',row.source,row.externalId));this.db.exec('INSERT INTO listing_history(source,id,revision,payload,changed) VALUES(?,?,?,?,?)',row.source,row.externalId,(rev?.revision??0)+1,JSON.stringify(row),now);}
    }
-   const result={accepted:batch.rows.length,added,changed,unchanged,rejected:batch.rejected,batchId:batch.batchId,replayed:false,notifyCount:applePush?0:added};
+   const result={accepted:batch.rows.length,added,changed,unchanged,rejected:batch.rejected,batchId:batch.batchId,replayed:false,notifyCount:applePush?0:eligibleAdded};
    this.db.exec('INSERT INTO ingest_receipt(id,hash,payload,created) VALUES(?,?,?,?)',batch.batchId,hash,JSON.stringify(result),now);
    // Replay window is five minutes; receipts persist a month. Current listings are not deleted.
    this.db.exec('DELETE FROM ingest_receipt WHERE created < ?',now-30*86400000);

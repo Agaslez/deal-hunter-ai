@@ -123,3 +123,17 @@ test('recognizes complete model titles while keeping named spare parts and reque
    assert.equal(connectorBatch(body([{...raw,title,description:''}]),now).rows.length,0);
  }
 });
+
+test('mixed batch keeps review prices for inspection and queues only ordinary new offers',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+   const {store}=setup(db);
+   const records=[raw,{...raw,id:1234567891,url:url.replace('7890','7891'),price:'1 €'},
+     {...raw,id:1234567892,url:url.replace('7890','7892'),price:'Zu verschenken',description:'Festpreis: 180 EUR'}];
+   const batch=connectorBatch(body(records),now);
+   const result=store.import(batch,'price-risk',now);
+   assert.equal(result.added,3);
+   assert.equal(result.notifyCount,1);
+   assert.equal(store.import(batch,'price-risk',now).notifyCount,0);
+ }finally{db.close();}
+});

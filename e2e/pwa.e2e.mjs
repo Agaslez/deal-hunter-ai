@@ -90,9 +90,15 @@ test('public progress shortcut: clock, milestones, GitHub failure handling, no a
 });
 
 
+// Playwright cannot intercept requests owned by WebKit's service worker. The
+// offline-shell test above exercises the installed worker without interception.
+test.describe('controlled marketplace image response',()=>{
+test.use({serviceWorkers:'block'});
 test('structured source cards, XSS safety, saved state, history and private filters',async({page,request})=>{
  const reset=await request.post('/api/alerts/clear',{headers:{authorization:'Bearer '+token}});expect(reset.ok()).toBeTruthy();
  await request.post('/api/settings/update',{headers:{authorization:'Bearer '+token,'content-type':'text/plain'},data:JSON.stringify({})});
+ let imageRequests=0;
+ await page.context().route('https://img.kleinanzeigen.de/api/v1/prod-ads/images/synthetic.jpg',route=>{imageRequests++;return route.fulfill({contentType:'image/jpeg',body:Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAGAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDl6KKK7jzD/9k=','base64')});});
  const batchId=randomUUID(),timestamp=String(Date.now());
  const batch={schemaVersion:1,batchId,observedAt:new Date().toISOString(),records:[{id:1234567888,title:'Synthetic Saeco Incanto <script>window.injected=true</script>',url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567888',price:'Zu verschenken',location:'Synthetic town',description:'Kaffee kommt aus einer Düse nur tröpfchenweise',image:'https://img.kleinanzeigen.de/api/v1/prod-ads/images/synthetic.jpg',lat:0,lon:0.2},{id:1234567889,title:'Synthetic Dolce Gusto Kapselmaschine',url:'https://www.kleinanzeigen.de/s-anzeige/synthetic/1234567889',price:'Zu verschenken'}]};
  const text=JSON.stringify(batch),signature=sign(null,Buffer.from(ingestMessage(timestamp,batchId,text)),createPrivateKey(process.env.PLAYWRIGHT_INGEST_KEY)).toString('base64url');
@@ -101,7 +107,9 @@ test('structured source cards, XSS safety, saved state, history and private filt
  const replay=await request.post('/api/bridge/alerts',{headers,data:text});expect((await replay.json()).replayed).toBe(true);
  await page.goto('/');await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();
  await expect(page.locator('#candidates')).toContainText('Synthetic Saeco');await expect(page.locator('#candidates')).toContainText('Ograniczony wypływ kawy');await expect(page.locator('#candidates')).toContainText('Ostatnia obserwacja');
- expect(await page.evaluate(()=>window.injected)).toBeUndefined();await expect(page.locator('#candidates img')).toHaveAttribute('loading','lazy');
+ await page.locator('#candidates img').scrollIntoViewIfNeeded();
+ await expect.poll(async()=>({requests:imageRequests,width:await page.locator('#candidates img').evaluate(img=>img.naturalWidth)})).toEqual({requests:1,width:8});
+ expect(await page.evaluate(()=>window.injected)).toBeUndefined();await expect(page.locator('#candidates img')).toHaveAttribute('loading','eager');
  await page.getByRole('button',{name:'Zapisz ofertę',exact:true}).click();await page.getByLabel('Widok ofert').selectOption('saved');await expect(page.locator('#count')).toHaveText('1');
  await page.getByLabel('Widok ofert').selectOption('history');await expect(page.locator('#candidates')).toContainText('Zmiana nr');
  await page.getByLabel('Widok ofert').selectOption('latest');await page.getByLabel('Maksymalna cena',{exact:true}).fill('0');await page.getByLabel('Waluta limitu (bez automatycznego przeliczenia)').selectOption('CHF');await expect(page.locator('#count')).toHaveText('0');
@@ -110,6 +118,8 @@ test('structured source cards, XSS safety, saved state, history and private filt
  await page.getByRole('button',{name:'Wyloguj'}).click();await page.getByLabel('Token dostępu').fill(token);await page.getByRole('button',{name:'Połącz',exact:true}).click();await expect(page.getByLabel('Maksymalna cena',{exact:true})).toHaveValue('0');
  await expect(page.getByRole('button',{name:'Usuń z zapisanych'})).toBeVisible();
  const publicStatus=await request.get('/api/progress');expect(JSON.stringify(await publicStatus.json())).not.toContain('Synthetic town');
+});
+
 });
 
 test('guide saves reviewed preferences and reopens a queued question',async({page})=>{
@@ -124,4 +134,21 @@ test('guide saves reviewed preferences and reopens a queued question',async({pag
  }
  await expect(page.locator('#guide-log')).toContainText('Oczekuje');
  await page.getByRole('button',{name:'Wyloguj'}).click();await expect(page.locator('#guide-log')).toBeEmpty();
+});
+
+test('a Swiss one-franc auction remains reviewable outside the deals view',async({page,request})=>{
+ const auth={authorization:'Bearer '+token,'content-type':'text/plain'};
+ await request.post('/api/settings/update',{headers:auth,data:'{}'});
+ const url='https://www.ricardo.ch/de/a/synthetic-review-1234567881/';
+ const response=await request.post('/api/alerts/import',{headers:auth,data:JSON.stringify([{url,title:'Synthetic price review',price:'1 CHF',saleType:'auction'}])});
+ expect(response.ok()).toBeTruthy();
+ await page.goto('/');
+ await page.getByLabel('Token dostępu').fill(token);
+ await page.getByRole('button',{name:'Połącz',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Twój agent'})).toBeVisible();
+ await expect(page.locator('#candidates')).not.toContainText('Synthetic price review');
+ await page.getByLabel('Widok ofert').selectOption('review');
+ const row=page.locator('#listing-ricardo-1234567881');
+ await expect(row).toContainText('Cena wywoławcza aukcji');
+ await expect(row.getByRole('link')).toHaveAttribute('href',url);
 });
