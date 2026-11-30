@@ -1,5 +1,9 @@
 export function coffeeCategory(title='',description=''){
  const t=title.normalize('NFKC').toLowerCase(),s=t+' '+description.toLowerCase();
+ if(/^(?:suche(?:n)?|gesuch|ankauf)\b/.test(t))return 'wanted';
+ // A machine bundled with cleaning supplies is still a machine.
+ if(/\b(?:coffee oil remover|reinigungstabletten|entkalkungstabletten)\b/.test(t)&&
+    !/\b(?:mit|inklusive|inkl\.?)\s+(?:\d+\s+)?(?:coffee oil remover|reinigungstabletten|entkalkungstabletten)\b/.test(t))return 'parts_or_accessories';
  if(/kapsel|nespresso|dolce\s*gusto|tassimo|cafissimo|senseo|espressokocher|moka\b|kaffeekanne|thermoskanne|glaskanne|coffee\s*(?:balls|b\b)/.test(t))return 'excluded_coffee';
  if(/^(?:(?:original|neu\w*|gebraucht\w*|\d+)\s+)*(?:ersatzteil\w*|brühgruppe|dichtung\w*|milchaufschäumer|wassertank|tropfschale|kapseln|zubehör)\b/.test(t)||/\b(?:nur|ausschließlich)\s+(?:ersatzteile|teile|zubehör)\b/.test(t))return 'parts_or_accessories';
  if(/vollautomat|kaffeeautomat|magnifica|incanto|café\s*romantica|cafe\s*romantica|saeco|jura\b|siemens\s+eq[.\s-]*\d|lattego|delonghi\s+dinamica|de.longhi\s+dinamica/.test(t))return 'automatic_coffee';

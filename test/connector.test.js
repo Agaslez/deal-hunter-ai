@@ -66,3 +66,12 @@ test('public telemetry excludes records, location, settings and credentials',asy
  const env={BUILD_COMMIT:'synthetic',DEAL_AGENT:{getByName(){return {fetch:async()=>new Response(JSON.stringify({imported:1,rejected:1,sourceStatus:'PASS'}))};}}};
  const result=await route(new Request('https://example.test/api/progress'),env);assert.equal(result.status,200);const text=await result.text();for(const term of ['location','records','privateKey','authorization'])assert.equal(text.includes(term),false);
 });
+
+test('structured imports reject wanted ads and branded cleaning supplies before ranking',()=>{
+ const row = title => ({...raw,title});
+ for(const title of ['Suche defekten Kaffeevollautomaten','Saeco Reinigungstabletten','Jura Coffee Oil Remover']){
+   assert.equal(connectorBatch(body([row(title)]),now).rejected,1);
+ }
+ const [machine]=connectorBatch(body([row('Kaffeevollautomat mit Reinigungstabletten &amp; Zubeh&ouml;r')]),now).rows;
+ assert.equal(machine.title,'Kaffeevollautomat mit Reinigungstabletten & Zubehör');
+});
