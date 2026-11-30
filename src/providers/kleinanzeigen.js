@@ -1,3 +1,4 @@
+import {decodeHTMLStrict as decode} from 'entities';
 import {listingLink} from './alert-links.js';
 import {parsePrice,conditionClaim} from './deal-evidence.js';
 import {coordinates} from '../../public/match-candidate.js';
@@ -5,7 +6,6 @@ import {repairHint} from '../../public/repair-triage.js';
 import {coffeeCategory,symptomReview} from '../../public/listing-analysis.js';
 
 const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
-const decode=s=>s.replace(/&#(?:x([0-9a-f]+)|(\d+));/gi,(_,hex,dec)=>{const n=parseInt(hex??dec,hex?16:10);return n>0&&n<=0x10ffff?String.fromCodePoint(n):'';}).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 function date(value,now){if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT/.test(value))return null;const n=Date.parse(value);return Number.isFinite(n)&&n<=now?new Date(n).toISOString():null;}
 function image(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='img.kleinanzeigen.de'&&!u.username&&!u.password&&!u.port&&u.pathname.startsWith('/api/v1/prod-ads/images/')?u.href:null;}catch{return null;}}
 

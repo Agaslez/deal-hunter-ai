@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "dependencies": {
+    "entities": "9.0.0",
     "postal-mime": "4.2.1"
   },
   "devDependencies": {
